@@ -642,7 +642,7 @@ Released 2026-11-28: GitHub v4.1.2 (target v4 a34a943, Mac from mac 791e06b), wo
   speed+accuracy sliders), view-only while a plan runs. StarPicker, SpeedButton, _SpeedLocked, _GuessChip
   removed. Screens: docs/preview/mode-control.png.
 
-### 4.1.4 (in progress)
+### 4.1.4: natural star pacing, platinum Santai, star-less map squares (released 2026-11-28, GitHub v4.1.4 target v4 e74e690, Mac from mac b026eb0, worker sha dba7ae03…)
 - Map: levels the edclub list reports as "Lesson completed" (no star count) and whose kind the bot never saw
   were empty green squares. They are star-less levels (video / tutorial / ...) finished outside the bot:
   `LevelCell.noStar` renders them faint green with a hollow star ("selesai tanpa bintang" in the legend), and
