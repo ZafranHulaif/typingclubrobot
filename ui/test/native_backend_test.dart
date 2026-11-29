@@ -430,6 +430,28 @@ void main() {
       expect(((_last['account'] as Map)['list'] as List).single['label'], 'Zafran Tes');
     });
 
+    test('login email (daftar level tanpa pergantian halaman lagi): nama tetap terbaca', () async {
+      // tombol profil belum tergambar saat cek pertama
+      fake.profile = 'out';
+      fake.displayName = '';
+      _listen(be);
+      await be.connect();
+      await _flush();
+      await be.request('acct.switch', {'name': 'Akun baru 3'});
+      await _flush();
+      final id = (fake.named('create').last.arguments as Map)['id'] as int;
+      await fake.emit(id, 'nav', {'phase': 'done', 'url': 'https://www.edclub.com/student/course/3'});
+      await Future<void>.delayed(const Duration(milliseconds: 1700));
+      await _flush();
+      expect((_last['account'] as Map)['active_label'], isNot('Nico L'));
+      // daftar level selesai tergambar - TANPA pergantian halaman lagi
+      fake.profile = 'in';
+      fake.displayName = 'Nico L';
+      await Future<void>.delayed(const Duration(milliseconds: 2300));
+      await _flush();
+      expect((_last['account'] as Map)['active_label'], 'Nico L');
+    });
+
     test('akun baru ditinggal sebelum login = dibuang; login = tersimpan', () async {
       _listen(be);
       await be.connect();

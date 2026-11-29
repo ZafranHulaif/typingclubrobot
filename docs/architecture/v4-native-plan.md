@@ -706,6 +706,14 @@ On macOS `advanceScoreScreen` now polls for up to 4 s (`nextTextJs`: any clickab
 exactly next / continue / move on, outside premium/upsell containers, real mouse click) before Enter.
 Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics from the Swift side).
 
+### 4.1.9 (in progress)
+- New account stayed "Akun baru N" after an email login (Windows user, 4.1.7, 29 Nov 20:29): `_checkPending`
+  ran once, 1.5 s after a page change. Email login moves to the level list inside the same page (one change)
+  and the profile button is not drawn yet, so the single check missed and nothing retried until the user
+  navigated. Now it retries every 2 s (max 10, ~20 s) while the profile marker is not 'in' or the name is still
+  empty. A new account is saved as soon as login is seen (not after the name), so switching away during the
+  wait no longer discards it.
+
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
 1. **N1 page**: app opens, edclub shows with no white flash, Google login works inside the app,

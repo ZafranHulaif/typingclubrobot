@@ -609,25 +609,53 @@ class NativeBackend implements Backend {
   void _checkPendingSoon() {
     final a = accounts.active();
     if (a == null || _labelDone) return;
+    _pendingTries = 0;
     _pendingT?.cancel();
     _pendingT = Timer(const Duration(milliseconds: 1500), () => _checkPending(a));
+  }
+
+  /// Cek ulang sesudah satu pergantian halaman. Login email edclub pindah
+  /// ke daftar level di DALAM halaman yang sama (satu pergantian saja) dan
+  /// tombol profilnya belum tergambar 1.5 dtk kemudian: dulu satu cek itu
+  /// gagal lalu tak ada yang mengulang -> akun tetap "Akun baru N" sampai
+  /// user pindah halaman sendiri (laporan 29 Nov 20:29).
+  int _pendingTries = 0;
+  static const _pendingMax = 10; // tiap 2 dtk = ~20 dtk
+
+  void _retryPending(String id) {
+    if (_pendingTries >= _pendingMax) return;
+    _pendingTries++;
+    _pendingT?.cancel();
+    _pendingT = Timer(const Duration(seconds: 2), () => _checkPending(id));
   }
 
   Future<void> _checkPending(String id) async {
     if (accounts.active() != id || _labelDone) return;
     final url = '${_snap['web']!['url'] ?? ''}'.toLowerCase();
+    // masih di halaman login: pergantian halaman berikutnya memicu lagi
     if (url.contains('/signin') || url.contains('/signup') || url.contains('google')) return;
-    if (await _profile() != 'in') return;
-    final baru = accounts.isPending(id);
-    if (baru) accounts.clearPending(id);
+    if (await _profile() != 'in') {
+      _retryPending(id);
+      return;
+    }
     final nama = await _displayName();
-    _labelDone = nama.isNotEmpty || baru;
+    // login terlihat = akun baru langsung resmi (jangan ikut menunggu nama:
+    // pindah akun selama menunggu dulu akan membuangnya)
+    if (accounts.isPending(id)) {
+      accounts.clearPending(id);
+      _log('[AKUN] Akun baru tersimpan${nama.isNotEmpty ? ': $nama' : ''}.');
+    }
     if (nama.isNotEmpty && accounts.labelOf(id) != nama) {
       accounts.setLabel(id, nama);
       _log('[AKUN] Nama akun: $nama');
     }
-    if (baru) _log('[AKUN] Akun baru tersimpan${nama.isNotEmpty ? ': $nama' : ''}.');
     _refreshAccounts();
+    if (nama.isEmpty) {
+      // sudah login tapi nama belum tergambar: coba lagi sebentar
+      _retryPending(id);
+      return;
+    }
+    _labelDone = true;
   }
 
   /// Jejak relay OAuth (sessionStorage tb_oauth_dbg) -> bot.log.
@@ -2434,6 +2462,7 @@ class NativeBackend implements Backend {
     _gateRun++;
     _rtT?.cancel();
     _updT?.cancel();
+    _pendingT?.cancel();
     _holdT?.cancel();
     _revealT?.cancel();
     _viewSub?.cancel();
