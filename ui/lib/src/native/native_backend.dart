@@ -2513,6 +2513,10 @@ String macInstallScript({required String app, required String zip, required int 
     r'if ! mv "$APP" "$APP.lama"; then open "$APP"; exit 1; fi',
     r'if ! mv "$T/TypingBot.app" "$APP"; then mv "$APP.lama" "$APP"; open "$APP"; exit 1; fi',
     r'xattr -dr com.apple.quarantine "$APP" 2>/dev/null',
+    // ikon baru: tanpa ini Finder/Dock memakai ikon lama dari cache
+    // (laporan 29 Nov: masih logo Flutter sesudah update ke 4.1.6)
+    r'touch "$APP"',
+    r'/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" 2>/dev/null',
     r'rm -rf "$APP.lama" "$T" "$ZIP"',
     r'open "$APP"',
     '',

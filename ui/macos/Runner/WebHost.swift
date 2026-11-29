@@ -654,12 +654,14 @@ final class WebHost: NSObject {
       }
     case "key":
       ensureFocus(w)
+      CursorGuard.botKey()
       v.waitKeyAck(result)
       Keys.send(to: w, down: str("type") == "down", key: str("key"), code: str("code"),
                 text: str("text"), mods: Int(num("mods")), repeat: a["repeat"] as? Bool ?? false)
       keepCursor()
     case "insertText":
       ensureFocus(w)
+      CursorGuard.botKey()
       // keyDown + keyUp = dua ack; yang kedua yang menutup panggilan
       v.waitKeyAck({ _ in })
       v.waitKeyAck(result)

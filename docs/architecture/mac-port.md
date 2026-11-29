@@ -51,6 +51,18 @@ scale), game rules only while a plan runs, course-wide level catalog. The engine
 - edclub's own sound menu still closes while a lesson runs (the engine refocuses the lesson on purpose, same
   on Windows); the app's mute button is the way to silence it.
 
+## 4.1.7 (second physical-Mac report, 2026-11-29 17:29)
+- Bot stopped typing while a menu was open (4.1.6 held keys for any popover): now only an app text field holds
+  keys, and `Popover._show` no longer blurs the page on macOS. Stalls call `Engine.refocusPage` (native focus).
+- Flutter icon after updating: the 4.1.6 bundle had the new icon (AppIcon.icns 21 KB -> 43 KB) but macOS kept
+  the cached one. `macInstallScript` now `touch`es the app and runs `lsregister -f` before reopening, and
+  `AppDelegate` sets `NSApp.applicationIconImage` from the bundle so the Dock shows it at once. An app that was
+  already updated to 4.1.6 still needs its Dock entry removed and re-added (or a restart) once.
+- Cursor still flickered: un-hiding after each key lost the race with WebKit, which hides the cursor
+  asynchronously once the page handles the key. `CursorGuard` swizzles `+[NSCursor setHiddenUntilMouseMoves:]`
+  and ignores `YES` for 1 s after each bot key. If it still flickers, WebKit hides it some other way (to check).
+- Score screen: click continue/next instead of Enter (`clickToAdvance`); Enter could reach the next lesson.
+
 ## Approach
 - The Flutter UI, the Dart bot engine and the license/account code are shared with Windows.
 - Windows hosts the edclub page in WebView2 and drives it over CDP. WKWebView has no CDP, so:

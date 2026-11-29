@@ -10,6 +10,43 @@ class AppDelegate: FlutterAppDelegate {
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
   }
+
+  override func applicationDidFinishLaunching(_ notification: Notification) {
+    super.applicationDidFinishLaunching(notification)
+    // ikon Dock dari bundle sendiri: sesudah update ditukar di tempat,
+    // cache ikon macOS bisa masih menyimpan ikon lama (logo Flutter)
+    if let ikon = NSImage(named: "AppIcon") { NSApp.applicationIconImage = ikon }
+    CursorGuard.install()
+  }
+}
+
+/// Tombol bot membuat WebKit menyembunyikan kursor sampai mouse bergerak
+/// (spt saat user mengetik) -> kursor berkedip hilang terus selama bot
+/// jalan (laporan 29 Nov). Panggilan 'sembunyikan' yang datang sesaat
+/// sesudah tombol BOT diabaikan; ketikan user asli tetap seperti biasa.
+enum CursorGuard {
+  /// sampai kapan (systemUptime) sembunyi-kursor diabaikan
+  static var botUntil: TimeInterval = 0
+  private static var done = false
+
+  static func botKey() { botUntil = ProcessInfo.processInfo.systemUptime + 1.0 }
+
+  static func install() {
+    guard !done,
+          let asli = class_getClassMethod(NSCursor.self, #selector(NSCursor.setHiddenUntilMouseMoves(_:))),
+          let ganti = class_getClassMethod(NSCursor.self, #selector(NSCursor.tb_setHiddenUntilMouseMoves(_:)))
+    else { return }
+    method_exchangeImplementations(asli, ganti)
+    done = true
+  }
+}
+
+extension NSCursor {
+  @objc class func tb_setHiddenUntilMouseMoves(_ flag: Bool) {
+    if flag && ProcessInfo.processInfo.systemUptime < CursorGuard.botUntil { return }
+    // sesudah ditukar, nama ini menunjuk ke implementasi asli
+    tb_setHiddenUntilMouseMoves(flag)
+  }
 }
 
 // Pindah ke folder Applications saat app dibuka dari tempat sementara.

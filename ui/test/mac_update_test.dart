@@ -51,6 +51,9 @@ void main() {
     expect(s, contains(r'T=$(mktemp -d)'));
     expect(s, contains(r'mv "$APP.lama" "$APP"'));
     expect(s, contains(r'open "$APP"'));
+    // cache ikon disegarkan sebelum app dibuka lagi
+    expect(s, contains(r'touch "$APP"'));
+    expect(s.indexOf('lsregister -f'), lessThan(s.lastIndexOf(r'open "$APP"')));
   });
 
   // CI mac: tulis skrip sungguhan utk uji tukar app (TB_TULIS_SKRIP=dir)
