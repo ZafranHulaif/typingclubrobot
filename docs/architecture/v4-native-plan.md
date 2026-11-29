@@ -706,7 +706,7 @@ On macOS `advanceScoreScreen` now polls for up to 4 s (`nextTextJs`: any clickab
 exactly next / continue / move on, outside premium/upsell containers, real mouse click) before Enter.
 Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics from the Swift side).
 
-### 4.1.9 (in progress)
+### 4.1.9: email login detected by retrying (released 2026-11-29, GitHub v4.1.9 target v4 dfd8196, mac d070ac3, exe sha 3a8d4a8e…, Mac zip sha 2f64e2fe…)
 - New account stayed "Akun baru N" after an email login (Windows user, 4.1.7, 29 Nov 20:29): `_checkPending`
   ran once, 1.5 s after a page change. Email login moves to the level list inside the same page (one change)
   and the profile button is not drawn yet, so the single check missed and nothing retried until the user
