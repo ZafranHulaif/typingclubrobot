@@ -220,23 +220,33 @@ extension TypingCore on Engine {
       }
       if (_truthy(r['retry'])) adaRetry = true;
     }
+    // macOS: klik tombol lanjut dulu (Enter bisa terantar ke lesson
+    // berikutnya = huruf salah di awal, laporan 29 Nov)
+    if (clickToAdvance && await _clickContinue()) return true;
     // Enter di layar ini = ulang lesson, jangan
     if (!adaRetry && await pressEnterGuarded()) {
       log('[Skor] Enter ditekan');
       return true;
     }
-    for (final sel in const [
-      '.navbar-continue',
-      'a.navbar-continue',
-      '.lesson-complete button.btn-primary',
-      'button.continue',
+    return _clickContinue();
+  }
+
+  /// Klik tombol lanjut layar skor dgn mouse sungguhan.
+  Future<bool> _clickContinue() async {
+    for (final (sel, teks) in const [
+      ('.navbar-continue', null),
+      ('a.navbar-continue', null),
+      ('.lesson-complete button.btn-primary', null),
+      ('button.continue', null),
+      ('button', 'next'),
+      ('button', 'continue'),
     ]) {
       try {
-        final loc = page.locator(sel);
-        if (await loc.count() == 0) continue;
+        final loc = page.locator(sel, hasText: teks);
+        if (await loc.count() == 0 || !await loc.first.isVisible()) continue;
         await markBotClick();
         await loc.first.click(timeout: 1.5);
-        log('[Skor] klik lanjut via mouse: $sel');
+        log('[Skor] klik lanjut via mouse: $sel${teks == null ? '' : " '$teks'"}');
         return true;
       } catch (_) {
         continue;

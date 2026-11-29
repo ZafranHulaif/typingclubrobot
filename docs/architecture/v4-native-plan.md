@@ -681,6 +681,23 @@ Released 2026-11-28: GitHub v4.1.2 (target v4 a34a943, Mac from mac 791e06b), wo
 - macOS app icon (Finder/Dock): the keycap logo replaces the Flutter default, rendered by
   `tool/render_icon_test.dart` ("ikon mac") straight into `AppIcon.appiconset` (logo at 80% of the canvas).
 
+### 4.1.7 (in progress)
+From the owner's report on a physical Mac mini (4.1.6, 29 Nov 17:29):
+- Bot stopped typing whenever an app menu was open: 4.1.6 held keys while any Popover was open. Now only an
+  app text field with focus holds keys (`uiHoldsKeyboard`), and on macOS `Popover._show` no longer blurs the
+  page (blur = edclub pauses the lesson). Menus still don't close, thanks to the quiet bot focus.
+- Endless "banner pause" loop (50 clicks in 2 min, still going after the report): keys did not land, and the
+  page `blur` from focus moving to the app UI counts as user activity (`userWatchJs`), which capped the stall
+  counter at 3 forever. `typeStandard` now gives up after 20 s of no progress even if the user looks active,
+  calls `Engine.refocusPage` (macOS: native `WebView.focus`, skipped while an app text field is in use) every
+  3rd stalled pass, and logs the banner click only a few times.
+- Wrong letters at the start of a lesson right after a tutorial / score screen (2, 2, 1 in the log): Enter meant
+  for the previous screen reached the next lesson. Tutorial: no follow-up Enter once the next lesson's tokens
+  are visible in any frame (`_lessonBaruTampil`), and on macOS follow-ups every 1.0 s instead of 0.5 s. Score
+  screen on macOS (`Engine.clickToAdvance`): click the continue/next button first, Enter only as fallback.
+  Wrong letters after Stop + Start on the same lesson are leftovers of the star target's planned typos (edclub
+  keeps them and locks them), not a bug.
+
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
 1. **N1 page**: app opens, edclub shows with no white flash, Google login works inside the app,

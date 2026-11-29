@@ -106,6 +106,15 @@ class Engine {
   /// minimal platinum (bukan secepatnya). null/false = secepatnya.
   bool Function()? platinumRelaxed;
 
+  /// Kembalikan fokus keyboard ke halaman secara native (macOS: webview
+  /// jadi first responder). Dipakai saat ketikan tak masuk; null = tidak
+  /// ada (Windows: tombol CDP tak butuh fokus).
+  Future<void> Function()? refocusPage;
+
+  /// macOS: lanjut dari layar skor dgn klik tombol, bukan Enter (WebKit
+  /// bisa mengantar Enter ke lesson berikutnya = huruf salah di awal).
+  bool clickToAdvance = false;
+
   // pacing target bintang di game (per lesson, lihat lessons/stars.dart)
   GamePace? _gamePace;
 

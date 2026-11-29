@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/store.dart';
@@ -218,11 +219,12 @@ class StarRow extends StatelessWidget {
   }
 }
 
-/// UI app sedang dipakai: ada popup terbuka atau kolom teks app yang
-/// fokus. Di macOS tombol bot memindah fokus ke halaman (popup tertutup,
-/// ketikan di kolom app dicuri), jadi bot menahan tombolnya selama ini.
+/// Kolom teks app sedang fokus (user mengetik di app). Di macOS tombol
+/// bot memindah fokus keyboard ke halaman = ketikan user dicuri, jadi bot
+/// menahan tombolnya selama ini. Popup/menu TIDAK menahan bot: cukup
+/// mouse, dan fokus dari tombol bot tidak lagi menutupnya (laporan 29 Nov:
+/// bot berhenti mengetik tiap menu dibuka).
 bool uiHoldsKeyboard() {
-  if (_PopoverState._terbuka > 0) return true;
   final f = FocusManager.instance.primaryFocus;
   final ctx = f?.context;
   if (ctx == null || !ctx.mounted) return false;
@@ -282,7 +284,11 @@ class _PopoverState extends State<Popover> with SingleTickerProviderStateMixin {
 
   void _show() {
     _terbuka++;
-    if (StoreScope.read(context).embedded) webHost.blur().catchError((_) {});
+    // macOS: blur = halaman kehilangan fokus keyboard -> edclub menjeda
+    // lesson & bot berhenti mengetik selama menu terbuka. Menu cukup mouse.
+    if (StoreScope.read(context).embedded && defaultTargetPlatform != TargetPlatform.macOS) {
+      webHost.blur().catchError((_) {});
+    }
     _ctl.show();
     _anim.forward(from: 0);
     setState(() {});

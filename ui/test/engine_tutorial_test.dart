@@ -50,6 +50,18 @@ void main() {
       expect(tu.advancedAt - tu.doneAt, lessThan(4.5));
     });
 
+    test('lesson berikutnya sudah tampil (URL belum berganti): Enter susulan tidak dikirim', () async {
+      final (fake, eng, logs) = await _setup();
+      final tu = FakeTutorial(_teks, enterDelay: 2.5);
+      fake.tutorial = tu;
+      // teks lesson berikutnya sudah dirender sebelum URL berganti
+      fake.lesson = FakeLesson('abc def');
+      await _runUntil(fake, eng, () => logs.any((l) => l.contains('[Tutorial] sesudah ketik')));
+      expect(logs.any((l) => l.contains('lesson berikutnya tampil') && l.contains('(Enter 1x')), isTrue,
+          reason: logs.where((l) => l.startsWith('[Tutorial]')).join('\n'));
+      expect(fake.lesson!.keystrokes, 0, reason: 'Enter tak boleh jatuh ke lesson berikutnya');
+    });
+
     test('Enter langsung diterima: sekali ketik, sekali Enter', () async {
       final (fake, eng, logs) = await _setup();
       final tu = FakeTutorial(_teks);

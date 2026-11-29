@@ -1600,8 +1600,8 @@ class NativeBackend implements Backend {
       throw RpcException('not_ready', 'Halaman edclub belum siap.');
     }
     final page = Page(_bridgeFor(v), clock: clock);
-    // macOS: tombol bot = halaman jadi first responder (menu app tertutup,
-    // ketikan kolom app dicuri). Selama UI app dipakai, tombol ditahan.
+    // macOS: tombol bot = halaman jadi first responder (ketikan di kolom
+    // app dicuri). Selama user mengetik di kolom app, tombol ditahan.
     if (Platform.isMacOS) {
       page.inputHold = () => WebHost.uiHoldsKeyboard?.call() ?? false;
     }
@@ -1625,6 +1625,15 @@ class NativeBackend implements Backend {
       return l <= 0 || _snap['catalog']!.containsKey('$l');
     };
     eng.platinumRelaxed = () => _snap['free']?['plat'] == 'relaxed';
+    if (Platform.isMacOS) {
+      // ketikan tak masuk: fokus keyboard native balik ke halaman, kecuali
+      // user sedang mengetik di kolom app
+      eng.refocusPage = () async {
+        if (WebHost.uiHoldsKeyboard?.call() ?? false) return;
+        await _view?.focus().catchError((_) {});
+      };
+      eng.clickToAdvance = true;
+    }
     eng.manual = (kind) => _manualOn
         ? (
             wpm: (_snap['speed']!['wpm'] as int?) ?? 400,
