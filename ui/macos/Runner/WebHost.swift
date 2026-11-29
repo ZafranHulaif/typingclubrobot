@@ -47,6 +47,8 @@ private let frameReporterJS = """
 /// WKWebView yang lapor saat diklik/difokus user (popup Flutter tutup).
 final class TBWebView: WKWebView {
   var onFocus: (() -> Void)?
+  /// fokus dari app sendiri (tombol bot): jangan dilaporkan sbg klik user
+  var quietFocus = false
   /// Lubang popup/panel Flutter (koordinat lokal view). Mask layer cuma
   /// menyembunyikan gambar; klik tetap ditangkap webview -> klik di dalam
   /// popup terbaca 'klik halaman' dan popup malah tertutup (uji Mac mini:
@@ -63,7 +65,7 @@ final class TBWebView: WKWebView {
   }
   override func becomeFirstResponder() -> Bool {
     let ok = super.becomeFirstResponder()
-    if ok { onFocus?() }
+    if ok && !quietFocus { onFocus?() }
     return ok
   }
 }
@@ -103,6 +105,9 @@ final class WebHostView: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptM
   }
 
   func keyAcked() {
+    // WebKit bisa menyembunyikan kursor sesudah halaman menangani tombol:
+    // tombol bot bukan ketikan user, kursor tetap tampil
+    NSCursor.setHiddenUntilMouseMoves(false)
     guard !keyWaiters.isEmpty else { return }
     keyWaiters.removeFirst().done(nil)
   }
@@ -652,12 +657,14 @@ final class WebHost: NSObject {
       v.waitKeyAck(result)
       Keys.send(to: w, down: str("type") == "down", key: str("key"), code: str("code"),
                 text: str("text"), mods: Int(num("mods")), repeat: a["repeat"] as? Bool ?? false)
+      keepCursor()
     case "insertText":
       ensureFocus(w)
       // keyDown + keyUp = dua ack; yang kedua yang menutup panggilan
       v.waitKeyAck({ _ in })
       v.waitKeyAck(result)
       Keys.insert(to: w, text: str("text"))
+      keepCursor()
     case "mouse":
       mouse(w, str("type"), num("x"), num("y"), Int(num("count")))
       result(nil)
@@ -707,7 +714,18 @@ final class WebHost: NSObject {
   func ensureFocus(_ w: WKWebView) {
     guard let win = w.window else { return }
     if let r = win.firstResponder as? NSView, r === w || r.isDescendant(of: w) { return }
+    // fokus utk tombol bot, bukan klik user: popup Flutter jangan ikut
+    // tertutup (Popover menutup diri pada event 'focus')
+    let t = w as? TBWebView
+    t?.quietFocus = true
     win.makeFirstResponder(w)
+    t?.quietFocus = false
+  }
+
+  /// AppKit menyembunyikan kursor tiap keyDown (spt mengetik di kolom
+  /// teks). Tombol bot bukan ketikan user: kursor jangan berkedip hilang.
+  func keepCursor() {
+    NSCursor.setHiddenUntilMouseMoves(false)
   }
 
   // ---------------------------------------------------------------- mouse

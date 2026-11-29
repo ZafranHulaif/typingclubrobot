@@ -1,6 +1,9 @@
 # macOS port (branch `mac`)
 
-Status (2026-11-22): works end to end on a real Mac (GitHub runner, macOS 26) with the real edclub
+Status (2026-11-29): the owner ran 4.1.5 on a physical Mac and it works. Polish from that test is
+listed under "4.1.6 polish" below.
+
+Earlier status (2026-11-22): works end to end on a real Mac (GitHub runner, macOS 26) with the real edclub
 test account: login from a saved session, license check, plan/free mode, star targets (2-5,
 platinum), standard lessons, tutorials, hold-key levels, video levels, premium skip, Balloon and
 Monster games on target, Google sign-in reaches the password step (not blocked). Not released.
@@ -35,6 +38,18 @@ Not run live on a Mac yet.
 Second merge (same day): redesigned editor (level map squares, new/edit/running feels, 1 star..platinum
 scale), game rules only while a plan runs, course-wide level catalog. The engine hooks `levelKind` /
 `levelKnown` sit in shared Dart (stars, video, tutorial, hold key), so the Mac engine records kinds too.
+
+## 4.1.6 polish (owner's first physical-Mac run, 2026-11-29)
+- App icon: Finder and Dock showed the Flutter logo. `AppIcon.appiconset` now holds the keycap logo
+  (rendered by `ui/tool/render_icon_test.dart`, "ikon mac").
+- Menus closed by themselves while the bot ran: each bot key calls `ensureFocus` ->
+  `makeFirstResponder(webview)` -> `TBWebView.becomeFirstResponder` -> 'focus' event, which Popover reads
+  as a click on the page. Now `quietFocus` keeps that focus silent, and the shared engine holds bot keys and
+  clicks while a popover is open or an app text field has focus (`Page.inputHold`, set on macOS only).
+- Cursor kept vanishing: AppKit/WebKit hide the cursor on keyDown. `NSCursor.setHiddenUntilMouseMoves(false)`
+  after each bot key and when the page acks it.
+- edclub's own sound menu still closes while a lesson runs (the engine refocuses the lesson on purpose, same
+  on Windows); the app's mute button is the way to silence it.
 
 ## Approach
 - The Flutter UI, the Dart bot engine and the license/account code are shared with Windows.
