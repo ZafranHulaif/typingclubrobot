@@ -698,7 +698,7 @@ From the owner's report on a physical Mac mini (4.1.6, 29 Nov 17:29):
   Wrong letters after Stop + Start on the same lesson are leftovers of the star target's planned typos (edclub
   keeps them and locks them), not a bug.
 
-### 4.1.8 (in progress)
+### 4.1.8: Mac score-screen click, merged holes, icon + cursor (Mac-only release 2026-11-29, GitHub v4.1.8 not "latest", Mac from mac 828fecb, zip sha 2573ec0e…; Windows and the update server stay on 4.1.7)
 From the owner's 4.1.7 Mac report (29 Nov 19:37): the plan range ran clean (no stall, tutorials no longer leak
 Enter), but 6 of 7 score screens still used Enter and one Enter leaked into the next lesson ("some" -> "ome").
 The Next button appears ~1 s after the score screen and `_clickContinue` only looked once, for `<button>` only.
