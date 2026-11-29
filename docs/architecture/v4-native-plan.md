@@ -659,7 +659,7 @@ Released 2026-11-28: GitHub v4.1.2 (target v4 a34a943, Mac from mac 791e06b), wo
   Secepatnya | Santai" in the mode popover (also while a plan runs); top bar says "santai" until a level
   sets the pace. Screen: docs/preview/platinum-pace.png.
 
-### 4.1.5 (in progress)
+### 4.1.5: 'This Activity Didn't Load' handled (released 2026-11-29, GitHub v4.1.5 target v4 270315c, Mac from mac b8a2623, worker sha 30ac0f1b…)
 - edclub "This Activity Didn't Load" screen (owner's friend, 29 Nov, level 418 on an older build; no report
   came in). Before, only the generic stall recovery handled it: reload after 12-25 s of no activity (held back
   while the user moves the mouse), and 3 reloads on the same level = skip the level, wrong for a network
