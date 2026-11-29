@@ -238,6 +238,11 @@ extension Supervisor on Engine {
           await sleep(0.8);
           continue;
         }
+        // edclub gagal memuat aktivitas: 'Try Again', bukan pemulihan berat
+        if (await handleLoadError()) {
+          await sleep(0.5);
+          continue;
+        }
 
         // watch window modal premium (X diklik = edclub lanjut sendiri)
         if (await premiumModalAction() == 'clicked') {

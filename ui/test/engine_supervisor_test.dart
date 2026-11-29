@@ -152,6 +152,37 @@ void main() {
     expect(fake.typed, isEmpty);
   });
 
+  test("'This Activity Didn't Load': klik Try Again, tanpa reload / lompat level", () async {
+    final (fake, eng, logs) = await _setup();
+    final lesson = FakeLesson('abc def', label: 'L1');
+    var gagal = true;
+    fake.overrides[loadErrorJs] = () => gagal ? {'btn': true, 'x': 640, 'y': 300} : null;
+    fake.onEval = (n) {
+      if (gagal && fake.clicks.any((c) => c.x == 640 && c.y == 300)) {
+        gagal = false;
+        fake.lesson = lesson;
+      }
+      if (lesson.done || n > 20000) eng.st.stop = true;
+    };
+    await eng.run();
+    expect(lesson.done, isTrue);
+    expect(fake.reloads, 0);
+    expect(fake.navigations, isEmpty);
+    expect(logs.any((l) => l.contains("klik 'Try Again' (ke-1)")), isTrue);
+    expect(logs.any((l) => l.contains('aktivitas termuat lagi')), isTrue);
+  });
+
+  test("'This Activity Didn't Load' terus: coba lagi berkala, reload tiap 6x, level tidak dilewati", () async {
+    final (fake, eng, logs) = await _setup();
+    fake.overrides[loadErrorJs] = () => {'btn': true, 'x': 640, 'y': 300};
+    await _runUntil(fake, eng, () => eng.st.loadErrN >= 7, budget: 60000);
+    expect(eng.st.loadErrN, greaterThanOrEqualTo(7));
+    expect(fake.reloads, 1);
+    expect(fake.navigations, isEmpty);
+    expect(logs.any((l) => l.startsWith('[RECOVERY]') || l.contains('[SKIP]') || l.contains('lompat')), isFalse);
+    expect(eng.st.recoveryCounts, isEmpty);
+  });
+
   test('payload yang dikirim = JS verbatim dari python', () async {
     final (fake, eng, _) = await _setup(lesson: FakeLesson('ab'));
     await _runUntil(fake, eng, () => fake.lesson!.done);

@@ -659,6 +659,16 @@ Released 2026-11-28: GitHub v4.1.2 (target v4 a34a943, Mac from mac 791e06b), wo
   Secepatnya | Santai" in the mode popover (also while a plan runs); top bar says "santai" until a level
   sets the pace. Screen: docs/preview/platinum-pace.png.
 
+### 4.1.5 (in progress)
+- edclub "This Activity Didn't Load" screen (owner's friend, 29 Nov, level 418 on an older build; no report
+  came in). Before, only the generic stall recovery handled it: reload after 12-25 s of no activity (held back
+  while the user moves the mouse), and 3 reloads on the same level = skip the level, wrong for a network
+  blip. Now `Recovery.handleLoadError` (supervisor, right after the page blockers) finds the screen in any
+  frame (`loadErrorJs`: text "activity didn't load" + visible "Try Again" button), clicks Try Again with a
+  real mouse click after 3, 8, 20, then every 45 s, reloads the page every 6th attempt, never counts toward
+  `recoveryCounts` and never skips the level. Keeps `lastActionTime` fresh so the generic recovery stays out.
+  Logs `[MUAT]` lines (first seen, each click, recovered after N s).
+
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
 1. **N1 page**: app opens, edclub shows with no white flash, Google login works inside the app,
