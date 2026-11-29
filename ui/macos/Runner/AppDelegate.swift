@@ -13,39 +13,150 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
     super.applicationDidFinishLaunching(notification)
-    // ikon Dock dari bundle sendiri: sesudah update ditukar di tempat,
-    // cache ikon macOS bisa masih menyimpan ikon lama (logo Flutter)
-    if let ikon = NSImage(named: "AppIcon") { NSApp.applicationIconImage = ikon }
+    IconRefresh.atLaunch()
     CursorGuard.install()
   }
 }
 
-/// Tombol bot membuat WebKit menyembunyikan kursor sampai mouse bergerak
-/// (spt saat user mengetik) -> kursor berkedip hilang terus selama bot
-/// jalan (laporan 29 Nov). Panggilan 'sembunyikan' yang datang sesaat
-/// sesudah tombol BOT diabaikan; ketikan user asli tetap seperti biasa.
-enum CursorGuard {
-  /// sampai kapan (systemUptime) sembunyi-kursor diabaikan
-  static var botUntil: TimeInterval = 0
-  private static var done = false
+/// Ikon app sesudah update: macOS menyimpan ikon lama di cache (Finder &
+/// Dock tetap logo Flutter walau bundle sudah berisi ikon baru, laporan
+/// 29 Nov). Skrip update baru menyegarkannya, tapi skrip itu ditulis app
+/// LAMA (yang belum punya langkah ini). Jadi app sendiri menyegarkan
+/// sekali per versi, dan ikon Dock selama jalan dibaca langsung dari file.
+enum IconRefresh {
+  static func atLaunch() {
+    let b = Bundle.main
+    // NSImage(named: "AppIcon") = nil utk set ikon app (4.1.7 tak berefek)
+    if let u = b.url(forResource: "AppIcon", withExtension: "icns"),
+       let img = NSImage(contentsOf: u) {
+      NSApp.applicationIconImage = img
+    }
+    let info = b.infoDictionary ?? [:]
+    let ver = "\(info["CFBundleShortVersionString"] ?? "")+\(info["CFBundleVersion"] ?? "")"
+    let key = "tbIconRefreshedFor"
+    guard UserDefaults.standard.string(forKey: key) != ver else { return }
+    UserDefaults.standard.set(ver, forKey: key)
+    let path = b.bundlePath
+    DispatchQueue.global(qos: .utility).async {
+      MoveToApps.run("/usr/bin/touch", [path])
+      MoveToApps.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/"
+        + "LaunchServices.framework/Support/lsregister", ["-f", path])
+      DispatchQueue.main.async { NSWorkspace.shared.noteFileSystemChanged(path) }
+      CursorGuard.note("ikon: cache ikon disegarkan untuk versi \(ver)")
+    }
+  }
+}
 
-  static func botKey() { botUntil = ProcessInfo.processInfo.systemUptime + 1.0 }
+/// Kursor berkedip hilang selama bot mengetik (laporan 29 Nov, 2x). Tombol
+/// bot bisa membuat AppKit/WebKit menyembunyikan kursor spt saat user
+/// mengetik. Selama 1 dtk sesudah tombol BOT: semua jalur sembunyi
+/// (setHiddenUntilMouseMoves:YES, +hide dan unhide pasangannya)
+/// diabaikan. Juga dicatat ke bot.log ([Mac] kursor ...) supaya laporan
+/// berikutnya menunjukkan jalur mana yang sebenarnya dipakai.
+enum CursorGuard {
+  /// sampai kapan (systemUptime) penyembunyian kursor diabaikan
+  static var botUntil: TimeInterval = 0
+  /// kirim teks ke bot.log (diisi WebHost saat tombol pertama)
+  static var sink: ((String) -> Void)? {
+    didSet { flush() }
+  }
+  private static var pending: [String] = []
+  private static var done = false
+  private static var c: [String: Int] = [:]
+  private static var lastReport: TimeInterval = 0
+  private static var reports = 0
+  /// +hide yang diabaikan: unhide pasangannya ikut diabaikan (seimbang)
+  static var pendingUnhide = 0
+
+  static var botTyping: Bool { ProcessInfo.processInfo.systemUptime < botUntil }
+
+  static func count(_ k: String) { c[k, default: 0] += 1 }
+
+  static func note(_ t: String) {
+    DispatchQueue.main.async {
+      pending.append(t)
+      flush()
+    }
+  }
+
+  private static func flush() {
+    guard let s = sink else { return }
+    for t in pending { s(t) }
+    pending.removeAll()
+  }
+
+  static func botKey() {
+    let t = ProcessInfo.processInfo.systemUptime
+    botUntil = t + 1.0
+    if lastReport == 0 { lastReport = t }
+    // ringkasan tiap 20 dtk mengetik, maks 6x per jalan app
+    if t - lastReport >= 20 && reports < 6 {
+      lastReport = t
+      reports += 1
+      let isi = c.keys.sorted().map { "\($0)=\(c[$0]!)" }.joined(separator: " ")
+      note("kursor 20 dtk: " + (isi.isEmpty ? "tak ada panggilan sembunyi/ganti kursor" : isi))
+      c.removeAll()
+    }
+  }
 
   static func install() {
-    guard !done,
-          let asli = class_getClassMethod(NSCursor.self, #selector(NSCursor.setHiddenUntilMouseMoves(_:))),
-          let ganti = class_getClassMethod(NSCursor.self, #selector(NSCursor.tb_setHiddenUntilMouseMoves(_:)))
-    else { return }
-    method_exchangeImplementations(asli, ganti)
+    guard !done else { return }
     done = true
+    var ok: [String] = []
+    func tukarKelas(_ a: Selector, _ b: Selector, _ nama: String) {
+      guard let x = class_getClassMethod(NSCursor.self, a),
+            let y = class_getClassMethod(NSCursor.self, b) else { return }
+      method_exchangeImplementations(x, y)
+      ok.append(nama)
+    }
+    tukarKelas(#selector(NSCursor.setHiddenUntilMouseMoves(_:)),
+               #selector(NSCursor.tb_setHiddenUntilMouseMoves(_:)), "hiddenUntil")
+    tukarKelas(#selector(NSCursor.hide), #selector(NSCursor.tb_hide), "hide")
+    tukarKelas(#selector(NSCursor.unhide), #selector(NSCursor.tb_unhide), "unhide")
+    if let x = class_getInstanceMethod(NSCursor.self, #selector(NSCursor.set)),
+       let y = class_getInstanceMethod(NSCursor.self, #selector(NSCursor.tb_set)) {
+      method_exchangeImplementations(x, y)
+      ok.append("set")
+    }
+    note("kursor: penjaga terpasang (\(ok.joined(separator: ",")))")
   }
 }
 
 extension NSCursor {
+  // sesudah ditukar, nama tb_* menunjuk ke implementasi asli
   @objc class func tb_setHiddenUntilMouseMoves(_ flag: Bool) {
-    if flag && ProcessInfo.processInfo.systemUptime < CursorGuard.botUntil { return }
-    // sesudah ditukar, nama ini menunjuk ke implementasi asli
+    if flag && CursorGuard.botTyping {
+      CursorGuard.count("hiddenUntil-diabaikan")
+      return
+    }
+    if flag { CursorGuard.count("hiddenUntil-lolos") }
     tb_setHiddenUntilMouseMoves(flag)
+  }
+
+  @objc class func tb_hide() {
+    if CursorGuard.botTyping {
+      CursorGuard.count("hide-diabaikan")
+      CursorGuard.pendingUnhide += 1
+      return
+    }
+    CursorGuard.count("hide-lolos")
+    tb_hide()
+  }
+
+  @objc class func tb_unhide() {
+    if CursorGuard.pendingUnhide > 0 {
+      CursorGuard.pendingUnhide -= 1
+      return
+    }
+    tb_unhide()
+  }
+
+  @objc func tb_set() {
+    if CursorGuard.botTyping {
+      let k = self == NSCursor.arrow ? "arrow" : self == NSCursor.iBeam ? "ibeam" : "lain"
+      CursorGuard.count("set-" + k)
+    }
+    tb_set()
   }
 }
 

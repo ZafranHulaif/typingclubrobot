@@ -63,6 +63,19 @@ scale), game rules only while a plan runs, course-wide level catalog. The engine
   and ignores `YES` for 1 s after each bot key. If it still flickers, WebKit hides it some other way (to check).
 - Score screen: click continue/next instead of Enter (`clickToAdvance`); Enter could reach the next lesson.
 
+## 4.1.8 (third physical-Mac report, 2026-11-29 19:37 + owner notes)
+- Popup partly see-through when hovering its trigger: the trigger's Tip is its own WebHole, overlapping the open
+  popover, and the mask used evenOdd, so overlapping holes cancelled out. `applyMask` now unions the holes
+  (`CGPath.union` / `subtracting`, macOS 13+; older: overlapping holes merged into their bounding box).
+- Icon still Flutter after updating 4.1.6 -> 4.1.7: the refresh step lives in the install script, which is
+  written by the OLD app, so it only helps from the next update on. `IconRefresh.atLaunch` now does it from the
+  new app, once per version (`touch` + `lsregister -f`), and sets the Dock icon from `AppIcon.icns` directly
+  (`NSImage(named: "AppIcon")` is nil for an app icon set, so the 4.1.7 line did nothing).
+- Cursor still flashing (worse): the 4.1.7 un-hide after every key probably fought the hide at key rate.
+  Removed. `CursorGuard` now also swallows `+hide` (and its matching `+unhide`) for 1 s after a bot key, and logs
+  `[Mac] kursor 20 dtk: ...` counts (hiddenUntil/hide ignored or passed, `-set` by cursor kind) plus which
+  swizzles installed, so the next report shows the real mechanism.
+
 ## Approach
 - The Flutter UI, the Dart bot engine and the license/account code are shared with Windows.
 - Windows hosts the edclub page in WebView2 and drives it over CDP. WKWebView has no CDP, so:

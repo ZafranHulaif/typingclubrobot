@@ -105,9 +105,6 @@ final class WebHostView: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptM
   }
 
   func keyAcked() {
-    // WebKit bisa menyembunyikan kursor sesudah halaman menangani tombol:
-    // tombol bot bukan ketikan user, kursor tetap tampil
-    NSCursor.setHiddenUntilMouseMoves(false)
     guard !keyWaiters.isEmpty else { return }
     keyWaiters.removeFirst().done(nil)
   }
@@ -472,24 +469,56 @@ final class WebHost: NSObject {
       return
     }
     var lubang: [CGRect] = []
+    var rad: [CGFloat] = []
     let s = scale
-    let path = CGMutablePath()
-    path.addRect(w.bounds)
     for h in holes {
       // koordinat lokal webview (kiri-atas), lalu ikuti orientasi layer
       let lx = h.origin.x / s - rect.origin.x / s
       let ly = h.origin.y / s - rect.origin.y / s
       let hw = h.width / s, hh = h.height / s
       let y = w.isFlipped ? ly : w.bounds.height - ly - hh
-      let r = CGRect(x: lx, y: y, width: hw, height: hh)
-      lubang.append(r)
-      let rad = min(holeRadius / s, hw / 2, hh / 2)
-      path.addRoundedRect(in: r, cornerWidth: rad, cornerHeight: rad)
+      lubang.append(CGRect(x: lx, y: y, width: hw, height: hh))
+      rad.append(min(holeRadius / s, hw / 2, hh / 2))
     }
+    // Lubang yang bertumpuk (tooltip tombol di atas popup yang terbuka)
+    // DULU saling meniadakan (evenOdd): bagian tumpukannya tertutup
+    // halaman lagi = popup tampak bolong (laporan 29 Nov). Sekarang lubang
+    // digabung dulu, baru dikurangkan dari kotak penuh.
     let m = CAShapeLayer()
     m.frame = w.bounds
-    m.path = path
-    m.fillRule = .evenOdd
+    if #available(macOS 13.0, *) {
+      var gabung: CGPath? = nil
+      for (i, r) in lubang.enumerated() {
+        let p = CGPath(roundedRect: r, cornerWidth: rad[i], cornerHeight: rad[i], transform: nil)
+        gabung = gabung == nil ? p : gabung!.union(p)
+      }
+      let penuh = CGPath(rect: w.bounds, transform: nil)
+      m.path = gabung == nil ? penuh : penuh.subtracting(gabung!)
+      m.fillRule = .nonZero
+    } else {
+      // macOS lama (tanpa operasi path): lubang yang bertumpuk diganti
+      // kotak gabungannya, sisanya evenOdd spt dulu
+      var kotak: [(CGRect, CGFloat)] = []
+      for (i, r) in lubang.enumerated() {
+        var cur = (r, rad[i])
+        var j = 0
+        while j < kotak.count {
+          if kotak[j].0.intersects(cur.0) {
+            cur = (kotak[j].0.union(cur.0), min(kotak[j].1, cur.1))
+            kotak.remove(at: j)
+            j = 0
+          } else {
+            j += 1
+          }
+        }
+        kotak.append(cur)
+      }
+      let path = CGMutablePath()
+      path.addRect(w.bounds)
+      for (r, rr) in kotak { path.addRoundedRect(in: r, cornerWidth: rr, cornerHeight: rr) }
+      m.path = path
+      m.fillRule = .evenOdd
+    }
     layer.mask = m
     tb?.holeRects = lubang
   }
@@ -654,11 +683,12 @@ final class WebHost: NSObject {
       }
     case "key":
       ensureFocus(w)
+      let vid = v.id
+      CursorGuard.sink = { [weak self] t in self?.emit(vid, "diag", ["text": t]) }
       CursorGuard.botKey()
       v.waitKeyAck(result)
       Keys.send(to: w, down: str("type") == "down", key: str("key"), code: str("code"),
                 text: str("text"), mods: Int(num("mods")), repeat: a["repeat"] as? Bool ?? false)
-      keepCursor()
     case "insertText":
       ensureFocus(w)
       CursorGuard.botKey()
@@ -666,7 +696,6 @@ final class WebHost: NSObject {
       v.waitKeyAck({ _ in })
       v.waitKeyAck(result)
       Keys.insert(to: w, text: str("text"))
-      keepCursor()
     case "mouse":
       mouse(w, str("type"), num("x"), num("y"), Int(num("count")))
       result(nil)
@@ -724,11 +753,7 @@ final class WebHost: NSObject {
     t?.quietFocus = false
   }
 
-  /// AppKit menyembunyikan kursor tiap keyDown (spt mengetik di kolom
-  /// teks). Tombol bot bukan ketikan user: kursor jangan berkedip hilang.
-  func keepCursor() {
-    NSCursor.setHiddenUntilMouseMoves(false)
-  }
+
 
   // ---------------------------------------------------------------- mouse
   func mouse(_ w: WKWebView, _ type: String, _ x: Double, _ y: Double, _ count: Int) {
