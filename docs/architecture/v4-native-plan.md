@@ -681,7 +681,7 @@ Released 2026-11-28: GitHub v4.1.2 (target v4 a34a943, Mac from mac 791e06b), wo
 - macOS app icon (Finder/Dock): the keycap logo replaces the Flutter default, rendered by
   `tool/render_icon_test.dart` ("ikon mac") straight into `AppIcon.appiconset` (logo at 80% of the canvas).
 
-### 4.1.7 (in progress)
+### 4.1.7: Mac typing behind menus, stall escape, no stray Enter (released 2026-11-29, GitHub v4.1.7 target v4 4241c20, Mac from mac a4ef2f6, worker sha bf3e004b…)
 From the owner's report on a physical Mac mini (4.1.6, 29 Nov 17:29):
 - Bot stopped typing whenever an app menu was open: 4.1.6 held keys while any Popover was open. Now only an
   app text field with focus holds keys (`uiHoldsKeyboard`), and on macOS `Popover._show` no longer blurs the
