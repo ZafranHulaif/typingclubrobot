@@ -599,6 +599,9 @@ class NativeBackend implements Backend {
         _web(e.url);
       case 'title':
         _set('web', {'title': '${e.data['title'] ?? ''}'});
+      case 'diag':
+        // catatan diagnosa dari host native (macOS: kursor, ikon)
+        _log('[Mac] ${e.data['text'] ?? ''}');
       case 'crash':
         // proses halaman mati: muat ulang sekali, cover selama itu
         _cover('Halaman macet, memuat ulang...');

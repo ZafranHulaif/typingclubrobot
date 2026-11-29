@@ -698,6 +698,14 @@ From the owner's report on a physical Mac mini (4.1.6, 29 Nov 17:29):
   Wrong letters after Stop + Start on the same lesson are leftovers of the star target's planned typos (edclub
   keeps them and locks them), not a bug.
 
+### 4.1.8 (in progress)
+From the owner's 4.1.7 Mac report (29 Nov 19:37): the plan range ran clean (no stall, tutorials no longer leak
+Enter), but 6 of 7 score screens still used Enter and one Enter leaked into the next lesson ("some" -> "ome").
+The Next button appears ~1 s after the score screen and `_clickContinue` only looked once, for `<button>` only.
+On macOS `advanceScoreScreen` now polls for up to 4 s (`nextTextJs`: any clickable element whose text is
+exactly next / continue / move on, outside premium/upsell containers, real mouse click) before Enter.
+Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics from the Swift side).
+
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
 1. **N1 page**: app opens, edclub shows with no white flash, Google login works inside the app,
