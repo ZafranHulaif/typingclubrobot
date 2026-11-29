@@ -669,7 +669,7 @@ Released 2026-11-28: GitHub v4.1.2 (target v4 a34a943, Mac from mac 791e06b), wo
   `recoveryCounts` and never skips the level. Keeps `lastActionTime` fresh so the generic recovery stays out.
   Logs `[MUAT]` lines (first seen, each click, recovered after N s).
 
-### 4.1.6 (in progress)
+### 4.1.6: account license on new devices, Mac polish (released 2026-11-29, GitHub v4.1.6 target v4 a03b6c0, Mac from mac 2a37e14, worker sha da36d504…)
 - License on a new device for an account that is already approved (owner's brother on a Mac, same edclub
   account, 29 Nov): `_accountGate` had no local account token and no nickname, so it asked for a nickname
   before ever asking the server. It now calls `/api/license/status?mc=a<user_id>` first; approved with a
