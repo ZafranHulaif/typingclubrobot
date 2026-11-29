@@ -4,7 +4,9 @@ import 'src/bridge/bridge.dart';
 import 'src/bridge/launch_params.dart';
 import 'src/native/factory.dart';
 import 'src/state/store.dart';
+import 'src/ui/widgets/common.dart';
 import 'src/ui/widgets/web_layer.dart';
+import 'src/web/web_host.dart';
 import 'src/theme/theme.dart';
 import 'src/ui/shell.dart';
 import 'src/version.dart';
@@ -22,6 +24,7 @@ void main() {
       ? createNativeBackend(appVersion)
       : Bridge(url: lp.url, token: lp.token);
   WebLayer.instance.enabled = lp.embedded;
+  WebHost.uiHoldsKeyboard = uiHoldsKeyboard;
   final store = AppStore(backend, embedded: lp.embedded);
   backend.connect();
   runApp(TypingBotApp(store: store));

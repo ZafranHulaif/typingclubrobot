@@ -1600,6 +1600,11 @@ class NativeBackend implements Backend {
       throw RpcException('not_ready', 'Halaman edclub belum siap.');
     }
     final page = Page(_bridgeFor(v), clock: clock);
+    // macOS: tombol bot = halaman jadi first responder (menu app tertutup,
+    // ketikan kolom app dicuri). Selama UI app dipakai, tombol ditahan.
+    if (Platform.isMacOS) {
+      page.inputHold = () => WebHost.uiHoldsKeyboard?.call() ?? false;
+    }
     final eng = Engine(
       page: page,
       levels: _levels ??= LevelMap(_base),
@@ -2167,6 +2172,24 @@ class NativeBackend implements Backend {
       _set('license', {'state': 'ok', 'account': label});
       return true;
     }
+    // perangkat baru utk akun yang SUDAH disetujui (mis. login akun yang
+    // sama di Mac lain): token belum ada di sini. Tanya server dulu,
+    // jangan langsung minta nama panggilan (laporan 29 Nov)
+    _set('license', {'state': 'checking', 'account': label});
+    try {
+      final (_, data) = await _api
+          .json('GET', '/api/license/status?mc=$aid', timeout: const Duration(seconds: 5))
+          .timeout(const Duration(seconds: 6));
+      if (data['status'] == 'approved' && data['token'] is Map) {
+        final t = Map<String, dynamic>.from(data['token'] as Map);
+        if (t['mc'] == aid && lic.verifyToken(t)) {
+          _saveAcctTok(aid, t);
+          _log('[LISENSI] akun $label sudah disetujui - aktif di perangkat ini.');
+          _set('license', {'state': 'ok', 'account': label});
+          return true;
+        }
+      }
+    } catch (_) {}
     final nick = '${_settings['nickname'] ?? ''}';
     if (nick.isEmpty && _tok == null) {
       _set('license', {'state': 'need', 'account': label, 'nickname': ''});

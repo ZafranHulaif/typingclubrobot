@@ -54,6 +54,10 @@ class WebHost {
   /// Kapan app sendiri terakhir memberi fokus ke halaman (WebView.focus).
   /// Event 'focus' sesudahnya BUKAN klik user (popup jangan ikut tutup).
   static DateTime selfFocusAt = DateTime(0);
+
+  /// UI app sedang memakai keyboard/menu (popup terbuka, kolom teks
+  /// fokus). Diisi UI; dipakai backend macOS utk menahan tombol bot.
+  static bool Function()? uiHoldsKeyboard;
   static bool get recentSelfFocus =>
       DateTime.now().difference(selfFocusAt) < const Duration(milliseconds: 900);
 
