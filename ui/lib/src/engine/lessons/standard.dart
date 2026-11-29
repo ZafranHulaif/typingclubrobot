@@ -113,6 +113,7 @@ extension StandardLesson on Engine {
         }
       }
       var stall = 0;
+      var macetSejak = 0.0; // awal masa ketikan tak masuk (stall 1)
       var verified = 0;
       var bsOk = true;
       st.burstLen = 1;
@@ -187,6 +188,7 @@ extension StandardLesson on Engine {
         if (rem2 == cur) {
           // tak terkonsumsi: pulihkan fokus/banner tiap iterasi
           stall += 1;
+          if (stall == 1) macetSejak = now;
           st.burstLen = 1;
           st.burstStreak = 0;
           // modal iklan/langganan muncul di tengah lesson = penyebab
@@ -216,8 +218,12 @@ extension StandardLesson on Engine {
           }
           await runJs(quietAliveJs, frame);
           await focusFrame(frame);
+          // fokus JS saja tidak cukup kalau webview kehilangan fokus
+          // keyboard (macOS: UI app mengambilnya) -> kembalikan native
+          if (stall % 3 == 0) await refocusPage?.call();
           if (_truthy(await runJs(startBannerJs, frame))) {
-            log('[Standard] banner pause muncul, diklik');
+            // dulu dicatat tiap klik (50 baris dalam 2 menit, laporan 29 Nov)
+            if (stall <= 3 || stall % 20 == 0) log('[Standard] banner pause muncul, diklik');
             await sleep(0.15);
           }
           await sleep(0.04);
@@ -230,9 +236,15 @@ extension StandardLesson on Engine {
             if (verified % 25 == 0) await escModalsOnly(frame);
             continue;
           }
-          if (stall >= 8 && !userHadir) {
-            log('[Standard] ketikan tidak masuk - mungkin selesai '
-                'tanpa layar skor, coba tombol lanjut');
+          // 'user aktif' bisa palsu (blur halaman saat fokus pindah ke UI
+          // app terbaca aktivitas user): jangan menunggu selamanya
+          final kelamaan = now - macetSejak > 20;
+          if ((stall >= 8 && !userHadir) || kelamaan) {
+            log(kelamaan
+                ? '[Standard] ketikan tidak masuk selama ${(now - macetSejak).toStringAsFixed(0)} dtk '
+                    '- berhenti mencoba, coba tombol lanjut / pemulihan'
+                : '[Standard] ketikan tidak masuk - mungkin selesai '
+                    'tanpa layar skor, coba tombol lanjut');
             if (await phaserTryAdvance()) {
               st.lastActionTime = now;
               await sleep(0.6);

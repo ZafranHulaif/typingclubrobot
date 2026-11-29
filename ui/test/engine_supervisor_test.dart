@@ -183,6 +183,19 @@ void main() {
     expect(eng.st.recoveryCounts, isEmpty);
   });
 
+  test("ketikan tak masuk + 'user aktif' palsu: tidak macet selamanya, fokus native dicoba", () async {
+    final lesson = FakeLesson('abcdefghij abcdefghij')..ignoreFirst = 1 << 30;
+    final (fake, eng, logs) = await _setup(lesson: lesson);
+    // blur halaman terbaca aktivitas user terus-menerus (laporan 29 Nov)
+    fake.overrides[userWatchJs] = () => 0.5;
+    var refocus = 0;
+    eng.refocusPage = () async => refocus++;
+    await _runUntil(fake, eng, () => logs.any((l) => l.contains('ketikan tidak masuk selama')), budget: 40000);
+    expect(logs.any((l) => l.contains('ketikan tidak masuk selama')), isTrue);
+    expect(refocus, greaterThan(0));
+    expect(logs.where((l) => l.contains('banner pause muncul')).length, lessThan(10));
+  });
+
   test('payload yang dikirim = JS verbatim dari python', () async {
     final (fake, eng, _) = await _setup(lesson: FakeLesson('ab'));
     await _runUntil(fake, eng, () => fake.lesson!.done);

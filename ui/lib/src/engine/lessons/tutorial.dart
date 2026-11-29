@@ -120,6 +120,15 @@ extension TutorialLesson on Engine {
     return true;
   }
 
+  /// Teks lesson biasa (token) sudah tampil di frame mana pun.
+  Future<bool> _lessonBaruTampil() async {
+    for (final fr in allFrames()) {
+      final r = await runJs(readRemainingJs, fr);
+      if (r is String && r.isNotEmpty) return true;
+    }
+    return false;
+  }
+
   /// Sesudah karakter terakhir: pantau layar tiap 0.1 dtk (maks 2.5 dtk
   /// di sini, sisanya dilanjutkan [handleTutorial] lewat loop utama) dan
   /// tekan Enter tiap 0.5 dtk. Dulu: tidur 0.8 dtk + SATU Enter + satu
@@ -180,7 +189,15 @@ extension TutorialLesson on Engine {
         await sleep(0.1);
         continue;
       }
-      if (now - enterT >= 0.5) {
+      // Enter susulan: lesson berikutnya bisa sudah tampil sebelum URL
+      // berganti -> Enter jatuh ke sana jadi huruf salah di awal lesson
+      // (laporan 29 Nov: 'Enter 3x' lalu '2 karakter salah sudah ada')
+      if (enterN > 0 && now - enterT >= 0.5 && await _lessonBaruTampil()) {
+        hasil = 'lesson berikutnya tampil';
+        akhir = null;
+        break;
+      }
+      if (now - enterT >= (clickToAdvance ? 1.0 : 0.5)) {
         enterT = now;
         enterN += 1;
         try {
