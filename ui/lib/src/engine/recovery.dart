@@ -2,10 +2,91 @@
 // cuma punya SATU halaman: "tab baru" 3.5.x = halaman yang sama.
 part of 'engine.dart';
 
+/// Layar gagal muat edclub: {x, y} tombol 'Try Again' (koordinat frame),
+/// {btn: false} kalau tombolnya belum ada, null = bukan layar itu.
+const loadErrorJs = r'''
+const b = document.body;
+if (!b) return null;
+const t = (b.textContent || '').slice(0, 20000);
+if (!/activity didn.?t load/i.test(t)) return null;
+const btn = [...document.querySelectorAll('button, a, [role=button]')].find(e => {
+  const r = e.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && /^\s*try again\s*$/i.test(e.textContent || '');
+});
+if (!btn) return {btn: false};
+const r = btn.getBoundingClientRect();
+return {btn: true, x: r.x + r.width / 2, y: r.y + r.height / 2};
+''';
+
 extension Recovery on Engine {
   /// 3.5.x pindah ke tab lain yang punya kerjaan; di app native cuma ada
   /// satu halaman, jadi tidak pernah pindah.
   Future<bool> switchToPlayableTab() async => false;
+
+  /// Layar edclub 'This Activity Didn't Load' (jaringan / server edclub
+  /// sesaat, laporan 29 Nov): klik 'Try Again' dgn jeda bertambah. Ini
+  /// bukan level rusak: tidak dihitung ke recoveryCounts & level tidak
+  /// pernah dilompati karenanya. Tiap 6 percobaan gagal: reload halaman.
+  /// True = layar itu sedang ditangani (loop `continue`).
+  Future<bool> handleLoadError() async {
+    // hanya saat bot diam (layar statis) atau sedang menangani layar ini
+    if (st.loadErrSince == 0 && now - st.lastActionTime < 2) return false;
+    if (now - st.loadErrCk < 1.0) return st.loadErrSince > 0;
+    st.loadErrCk = now;
+    Frame? fr;
+    Map? info;
+    for (final f in allFrames()) {
+      final r = await runJs(loadErrorJs, f);
+      if (r is Map) {
+        fr = f;
+        info = r;
+        break;
+      }
+    }
+    if (fr == null || info == null) {
+      if (st.loadErrSince > 0) {
+        log('[MUAT] aktivitas termuat lagi '
+            '(${(now - st.loadErrSince).toStringAsFixed(0)} dtk, ${st.loadErrN}x coba lagi)');
+        st.loadErrSince = 0;
+        st.loadErrLast = 0;
+        st.loadErrN = 0;
+        st.lastActionTime = now;
+      }
+      return false;
+    }
+    if (st.loadErrSince == 0) {
+      st.loadErrSince = now;
+      log("[MUAT] edclub: 'This Activity Didn't Load' di ${tail(page.url)} - "
+          'coba lagi sebentar lagi (bukan level rusak, tidak dilewati)');
+    }
+    // jangan sampai pemulihan umum (reload / lompat level) ikut jalan
+    st.lastActionTime = now;
+    const jeda = [3.0, 8.0, 20.0, 45.0];
+    final tunggu = jeda[min(st.loadErrN, jeda.length - 1)];
+    if (now - max(st.loadErrSince, st.loadErrLast) < tunggu) return true;
+    st.loadErrN += 1;
+    st.loadErrLast = now;
+    if (st.loadErrN % 6 == 0) {
+      try {
+        await page.reload(timeout: 25);
+        log('[MUAT] masih gagal sesudah ${st.loadErrN}x coba lagi - halaman dimuat ulang');
+        _resetTyping();
+      } catch (e) {
+        log('[MUAT] muat ulang gagal: ${_cut('$e', 60)}');
+      }
+      return true;
+    }
+    if (!_truthy(info['btn'])) return true;
+    try {
+      await markBotClick(fr);
+      final off = await page.frameOffset(fr);
+      await page.mouse.click((info['x'] as num) + off.x, (info['y'] as num) + off.y);
+      log("[MUAT] klik 'Try Again' (ke-${st.loadErrN})");
+    } catch (e) {
+      log("[MUAT] klik 'Try Again' gagal: ${_cut('$e', 60)}");
+    }
+    return true;
+  }
 
   /// UTAMA: reload halaman yang sama. Level yang 3x dipulihkan tetap mati
   /// = rusak -> lewati sesuai urutan daftar.

@@ -91,6 +91,11 @@ class EngineState {
   double repeatT = 0;
   /// modal iklan/langganan di tengah lesson: kapan terakhir dicek
   double adModalT = 0;
+  /// layar edclub 'This Activity Didn't Load' (Recovery.handleLoadError)
+  double loadErrCk = 0;
+  double loadErrSince = 0;
+  double loadErrLast = 0;
+  int loadErrN = 0;
   /// pembacaan ulang frame per level (lihat Supervisor._unknownStep)
   int resyncN = 0;
   /// dump [TUNDA] per masa diam (dibatasi supaya log tidak banjir)
