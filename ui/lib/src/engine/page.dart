@@ -62,6 +62,19 @@ class Page {
   late final Keyboard keyboard;
   late final Mouse mouse;
 
+  /// true = tahan tombol & klik bot sebentar (macOS: tombol bot memindah
+  /// fokus ke halaman, menutup menu app & mencuri ketikan di kolom app).
+  bool Function()? inputHold;
+
+  /// Tunggu sampai [inputHold] lepas (tombol keyUp/mouseReleased tidak
+  /// ditahan supaya tidak ada tombol yang 'tertekan' lama).
+  Future<void> waitInput() async {
+    while (inputHold?.call() ?? false) {
+      await clock.sleep(0.1);
+    }
+  }
+
+
   final _subs = <StreamSubscription<CdpEvent>>[];
   bool _attached = false;
   bool _closed = false;
@@ -577,6 +590,7 @@ class Keyboard {
     final d = describeKey(key, _mods);
     if (d == null) throw PageError('tombol tidak dikenal: $key');
     final auto = _pressed.contains(d.code);
+    await page.waitInput();
     _pressed.add(d.code);
     _mods |= modifierBit(d.key);
     await page._send('Input.dispatchKeyEvent', {
@@ -627,8 +641,10 @@ class Keyboard {
     }
   }
 
-  Future<void> insertText(String text) =>
-      page._send('Input.insertText', {'text': text});
+  Future<void> insertText(String text) async {
+    await page.waitInput();
+    await page._send('Input.insertText', {'text': text});
+  }
 }
 
 class Mouse {
@@ -636,6 +652,7 @@ class Mouse {
   final Page page;
 
   Future<void> click(num x, num y, {int clickCount = 1}) async {
+    await page.waitInput();
     final p = {'x': x, 'y': y};
     await page._send('Input.dispatchMouseEvent',
         {'type': 'mouseMoved', ...p, 'button': 'none'});

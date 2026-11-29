@@ -21,6 +21,15 @@ const _tokOk = {
       'e8562f9f0279bcbdba6e453b445b56e1a302f1e72c2f063f39386f24ffb6bf0a',
 };
 
+// kunci tes kedua (node crypto, 29 Nov): token AKUN a854363933 yang sah
+const _acctPub = '312736b86147e9ce2554a24068a01d25ca0197d67891ecbfc33ad163532d9211';
+const _acctTok = {
+  'mc': 'a854363933',
+  'exp': 4102444800,
+  'sig': 'd4b0b3b37b7252182f2a11368b7684449bccf305689e693622cef95fdebf2688'
+      '3c430e69be72cb8150277d7a6e22d1ca909ca90bd328584202903c3f0ef33907',
+};
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tmp;
@@ -32,6 +41,7 @@ void main() {
   String latest = '3.5.5';
   bool reqApprove = false; // /api/license/request langsung approved
   bool reqBroken = false; // /api/license/request dijawab halaman galat (bukan JSON)
+  bool acctApproved = false; // akun a854363933 sudah disetujui (perangkat lain)
 
   setUpAll(() {
     lic.debugPublicKeyHex = _nodePub;
@@ -47,6 +57,7 @@ void main() {
     latest = '3.5.5';
     reqApprove = false;
     reqBroken = false;
+    acctApproved = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('typingbot/web_host'), (c) async {
       if (c.method == 'version') return ''; // tanpa webview: cukup uji jaringan
@@ -59,6 +70,8 @@ void main() {
       hits.add('${req.method} ${req.uri.path}?${req.uri.query} $body');
       req.response.headers.contentType = ContentType.json;
       switch (req.uri.path) {
+        case '/api/license/status' when acctApproved && req.uri.queryParameters['mc'] == 'a854363933':
+          req.response.write(jsonEncode({'status': 'approved', 'token': _acctTok}));
         case '/api/license/status':
           req.response.write(jsonEncode(status == 'approved'
               ? {'status': 'approved', 'token': _tokOk}
@@ -184,6 +197,20 @@ void main() {
     expect(req, contains('"nickname":"Ucok"'));
     expect(req, contains('"account_name":"Zafran Tes"'));
     expect(jsonDecode(File('${tmp.path}/typingbot_settings.json').readAsStringSync())['nickname'], 'Ucok');
+    be.close();
+  });
+
+  test('akun sudah disetujui di perangkat lain: Mulai langsung jalan, tanpa minta nama', () async {
+    lic.debugPublicKeyHex = _acctPub;
+    addTearDown(() => lic.debugPublicKeyHex = _nodePub);
+    acctApproved = true;
+    final be = await bootWeb(mc: 'NEWWW-MACHN');
+    await mulaiRencana(be);
+    await waitFor(() => File('${tmp.path}/lisensi-akun.json').existsSync());
+    await waitFor(() => licState()['state'] == 'ok');
+    expect(jsonDecode(File('${tmp.path}/lisensi-akun.json').readAsStringSync()), contains('a854363933'));
+    expect(hits.where((h) => h.contains('/api/license/request')), isEmpty);
+    expect(File('${tmp.path}/bot.log').readAsStringSync(), contains('sudah disetujui'));
     be.close();
   });
 

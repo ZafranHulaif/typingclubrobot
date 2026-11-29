@@ -669,6 +669,18 @@ Released 2026-11-28: GitHub v4.1.2 (target v4 a34a943, Mac from mac 791e06b), wo
   `recoveryCounts` and never skips the level. Keeps `lastActionTime` fresh so the generic recovery stays out.
   Logs `[MUAT]` lines (first seen, each click, recovered after N s).
 
+### 4.1.6 (in progress)
+- License on a new device for an account that is already approved (owner's brother on a Mac, same edclub
+  account, 29 Nov): `_accountGate` had no local account token and no nickname, so it asked for a nickname
+  before ever asking the server. It now calls `/api/license/status?mc=a<user_id>` first; approved with a
+  token for that id = saved to `lisensi-akun.json` and Start goes on. Revoked/unknown keep the old path.
+- macOS: the bot's keys go through `makeFirstResponder(webview)` (WebHost.swift `ensureFocus`), which closed
+  every Flutter popover (it read the focus as a page click) and stole typing from app text fields.
+  `Page.inputHold` (shared engine, set only on macOS) holds bot keys and clicks while `uiHoldsKeyboard()` is
+  true: a Popover is open or a Flutter `EditableText` has focus. The wall-clock pacing catches up after.
+- macOS app icon (Finder/Dock): the keycap logo replaces the Flutter default, rendered by
+  `tool/render_icon_test.dart` ("ikon mac") straight into `AppIcon.appiconset` (logo at 80% of the canvas).
+
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
 1. **N1 page**: app opens, edclub shows with no white flash, Google login works inside the app,

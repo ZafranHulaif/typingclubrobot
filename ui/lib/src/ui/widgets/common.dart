@@ -218,6 +218,17 @@ class StarRow extends StatelessWidget {
   }
 }
 
+/// UI app sedang dipakai: ada popup terbuka atau kolom teks app yang
+/// fokus. Di macOS tombol bot memindah fokus ke halaman (popup tertutup,
+/// ketikan di kolom app dicuri), jadi bot menahan tombolnya selama ini.
+bool uiHoldsKeyboard() {
+  if (_PopoverState._terbuka > 0) return true;
+  final f = FocusManager.instance.primaryFocus;
+  final ctx = f?.context;
+  if (ctx == null || !ctx.mounted) return false;
+  return ctx.widget is EditableText || ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+}
+
 /// Popup kecil yang tumbuh dari tombol pemicunya (origin-aware).
 /// Saat terbuka, halaman native dilubangi di kotak popup (WebHole).
 class Popover extends StatefulWidget {

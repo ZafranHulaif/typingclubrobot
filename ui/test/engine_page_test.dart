@@ -265,6 +265,21 @@ void main() {
       expect(clock.sleeps, [0.03, 0.03, 0.03, 0.03]);
     });
 
+    test('inputHold: tombol & klik ditahan selama UI app dipakai', () async {
+      final (b, page, clock) = await _page();
+      var tahan = 5; // 5x cek pertama: UI masih dipakai
+      page.inputHold = () => tahan-- > 0;
+      await page.keyboard.type('ab');
+      final ev = b.named('Input.dispatchKeyEvent').toList();
+      expect(ev.length, 4);
+      // ditunggu 5x 0.1 dtk sebelum tombol pertama, sesudahnya lancar
+      expect(clock.sleeps.take(5), everyElement(0.1));
+      tahan = 3;
+      await page.mouse.click(10, 20);
+      expect(b.named('Input.dispatchMouseEvent').length, 3);
+      expect(clock.sleeps.length, 8);
+    });
+
     test('Tab/Backspace tanpa teks = rawKeyDown', () async {
       final (b, page, _) = await _page();
       await page.keyboard.press('Tab');
