@@ -196,6 +196,35 @@ void main() {
     expect(logs.where((l) => l.contains('banner pause muncul')).length, lessThan(10));
   });
 
+  test('macOS layar skor: tunggu tombol next muncul lalu klik, tanpa Enter', () async {
+    final (fake, eng, logs) = await _setup(lesson: FakeLesson('abc def', label: 'L1'));
+    eng.clickToAdvance = true;
+    fake.nextUrl = _l2;
+    fake.nextLesson = FakeLesson('ghi', label: 'L2');
+    double? skorT;
+    // tombol 'next' baru tampil 1.5 dtk sesudah layar skor
+    fake.overrides[nextTextJs] = () {
+      if (!fake.scoreShown) return null;
+      skorT ??= fake.clock.now;
+      return fake.clock.now - skorT! >= 1.5 ? {'x': 700, 'y': 500, 't': 'next'} : null;
+    };
+    fake.onEval = (n) {
+      if (fake.scoreShown && fake.clicks.any((c) => c.x == 700 && c.y == 500)) {
+        fake.scoreShown = false;
+        fake.lesson = fake.nextLesson;
+        fake.url = _l2;
+        fake.bridge.emit('Page.frameNavigated', {
+          'frame': {'id': 'MAIN', 'url': _l2}
+        });
+      }
+      if ((fake.url == _l2 && fake.lesson!.done) || n > 20000) eng.st.stop = true;
+    };
+    await eng.run();
+    expect(fake.url, _l2);
+    expect(fake.enterOnScore, 0, reason: 'Enter tak boleh dipakai di layar skor macOS');
+    expect(logs.any((l) => l.contains("[Skor] klik lanjut via mouse: 'next'")), isTrue);
+  });
+
   test('payload yang dikirim = JS verbatim dari python', () async {
     final (fake, eng, _) = await _setup(lesson: FakeLesson('ab'));
     await _runUntil(fake, eng, () => fake.lesson!.done);

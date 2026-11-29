@@ -2,6 +2,21 @@
 // deteksi user asli, anti-pause, layar skor.
 part of 'engine.dart';
 
+/// Tombol lanjut layar skor menurut teksnya (lihat _clickNextText).
+const nextTextJs = r'''
+const want = {'next': 1, 'continue': 1, 'move on': 1, 'next lesson': 1};
+for (const el of document.querySelectorAll('button, a, [role="button"], [class*="btn" i], [class*="button" i]')) {
+  let t = '';
+  try { t = (el.innerText || '').trim().toLowerCase(); } catch (e) {}
+  if (!want[t]) continue;
+  try { if (el.closest('.typable, .token_unit, [class*="premium" i], [class*="upsell" i], [class*="paywall" i], [class*="checkout" i], [class*="stripe" i]')) continue; } catch (e) {}
+  const r = el.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0) || r.bottom < 0 || r.top > innerHeight) continue;
+  return {x: r.x + r.width / 2, y: r.y + r.height / 2, t: t};
+}
+return null;
+''';
+
 extension TypingCore on Engine {
   /// Lepas modifier yang mungkin nyangkut (sisa Shift dari lesson hold).
   Future<void> clearModifiers() async {
@@ -221,14 +236,38 @@ extension TypingCore on Engine {
       if (_truthy(r['retry'])) adaRetry = true;
     }
     // macOS: klik tombol lanjut dulu (Enter bisa terantar ke lesson
-    // berikutnya = huruf salah di awal, laporan 29 Nov)
-    if (clickToAdvance && await _clickContinue()) return true;
+    // berikutnya = huruf salah di awal, laporan 29 Nov). Tombolnya baru
+    // muncul ~1 dtk sesudah layar skor (4.1.7: dicek sekali saja -> 6 dari
+    // 7 layar tetap Enter, satu huruf salah lagi): tunggu sampai 4 dtk.
+    if (clickToAdvance) {
+      final batas = now + 4;
+      while (now < batas) {
+        if (st.stop) return false;
+        if (await _clickNextText() || await _clickContinue()) return true;
+        await sleep(0.25);
+      }
+    }
     // Enter di layar ini = ulang lesson, jangan
     if (!adaRetry && await pressEnterGuarded()) {
       log('[Skor] Enter ditekan');
       return true;
     }
     return _clickContinue();
+  }
+
+  /// Tombol bertuliskan persis 'next' / 'continue' / 'move on' (tag apa
+  /// saja yang bisa diklik, spt penutup pop-up) -> klik mouse sungguhan.
+  Future<bool> _clickNextText() async {
+    final r = await runJs(nextTextJs, page.mainFrame);
+    if (r is! Map) return false;
+    try {
+      await markBotClick();
+      await page.mouse.click(r['x'] as num, r['y'] as num);
+      log("[Skor] klik lanjut via mouse: '${r['t']}'");
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Klik tombol lanjut layar skor dgn mouse sungguhan.
