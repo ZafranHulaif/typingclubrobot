@@ -168,4 +168,14 @@ void main() {
     expect(sel[1].title, 'Keys f & j');
     expect(sel[0].noStar, isFalse);
   });
+
+  test('canPlatinum: cuma aturan yang bisa minta platinum', () {
+    expect(StarRule.fixed(platinumCode).canPlatinum, isTrue);
+    expect(StarRule.fixed(5).canPlatinum, isFalse);
+    expect(StarRule(type: 'pattern', pattern: [3, 5]).canPlatinum, isFalse);
+    expect(StarRule(type: 'pattern', pattern: [3, platinumCode]).canPlatinum, isTrue);
+    expect(StarRule(type: 'random', min: 3, max: 5).canPlatinum, isFalse);
+    expect(StarRule(type: 'random', min: 3, max: platinumCode).canPlatinum, isTrue);
+    expect(StarRule.follow().canPlatinum, isFalse);
+  });
 }

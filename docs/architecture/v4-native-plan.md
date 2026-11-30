@@ -714,6 +714,12 @@ Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics
   empty. A new account is saved as soon as login is seen (not after the name), so switching away during the
   wait no longer discards it.
 
+### 4.1.10 (in progress)
+- The Platinum pace choice (Secepatnya / Santai) only shows when it matters: in free Bintang mode only while
+  the platinum target is picked (slides in/out with AnimatedSize), and in the running-plan panel only when a
+  segment or game rule can ask for platinum (`StarRule.canPlatinum`: fixed platinum, a pattern containing it,
+  or a random range reaching it; `Store.planHasPlatinum`).
+
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
 1. **N1 page**: app opens, edclub shows with no white flash, Google login works inside the app,
