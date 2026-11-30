@@ -102,6 +102,14 @@ class StarRule {
 
   bool get follow => type == 'follow';
 
+  /// aturan ini bisa minta platinum (buat nampilin pilihan kecepatan platinum)
+  bool get canPlatinum => switch (type) {
+        'fixed' => code == platinumCode,
+        'pattern' => pattern.contains(platinumCode),
+        'random' => max >= platinumCode,
+        _ => false,
+      };
+
   /// target berubah per level (perlu urutan tersimpan)
   bool get variable => type == 'pattern' || type == 'random';
 

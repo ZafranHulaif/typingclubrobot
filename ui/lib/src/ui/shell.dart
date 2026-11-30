@@ -579,8 +579,10 @@ class _ModePanel extends StatelessWidget {
           const SizedBox(height: 8),
           Text('Target & kecepatan ikut bagian rencana. Stop dulu untuk pakai Manual.',
               style: redup),
-          const SizedBox(height: 12),
-          const _PlatinumPace(),
+          if (s.planHasPlatinum) ...[
+            const SizedBox(height: 12),
+            const _PlatinumPace(),
+          ],
         ]),
       );
     }
@@ -625,8 +627,15 @@ class _ModePanel extends StatelessWidget {
                           style: redup),
                     ),
                   ]),
-                  const SizedBox(height: 12),
-                  const _PlatinumPace(),
+                  // pilihan kecepatan platinum cuma muncul kalau target platinum dipilih
+                  AnimatedSize(
+                    duration: Motion.medium,
+                    curve: Motion.out,
+                    alignment: Alignment.topCenter,
+                    child: s.freeSilver
+                        ? const Padding(padding: EdgeInsets.only(top: 12), child: _PlatinumPace())
+                        : const SizedBox(width: double.infinity),
+                  ),
                 ]),
               ),
       ),

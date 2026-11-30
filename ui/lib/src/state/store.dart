@@ -226,6 +226,10 @@ class AppStore extends ChangeNotifier {
   Map<String, dynamic> get games => _m('games');
   StarRule gameRule(String kind) =>
       StarRule.fromJson((games[kind] as Map?) ?? const {'rule': 'follow'});
+  /// rencana punya bagian/aturan game yang bisa minta platinum
+  bool get planHasPlatinum =>
+      segments.any((g) => g.rule.canPlatinum) ||
+      gameKinds.any((k) => gameRule(k).canPlatinum);
   bool get anyGameRule => gameKinds.any((k) => !gameRule(k).follow);
 
   /// kunci akun utk benih acak (sama dgn backend)
