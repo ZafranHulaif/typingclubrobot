@@ -714,7 +714,7 @@ Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics
   empty. A new account is saved as soon as login is seen (not after the name), so switching away during the
   wait no longer discards it.
 
-### 4.1.10 (in progress)
+### 4.1.10: platinum pace choice only when platinum is possible (released 2026-11-30, GitHub v4.1.10 target v4 c326559, mac b2e8b3a, exe sha 6f2cbe7a…, Mac zip sha e9c1e7a9…)
 - The Platinum pace choice (Secepatnya / Santai) only shows when it matters: in free Bintang mode only while
   the platinum target is picked (slides in/out with AnimatedSize), and in the running-plan panel only when a
   segment or game rule can ask for platinum (`StarRule.canPlatinum`: fixed platinum, a pattern containing it,
