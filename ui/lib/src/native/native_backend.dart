@@ -2241,8 +2241,8 @@ class NativeBackend implements Backend {
     _set('license', {'state': 'checking', 'account': label});
     try {
       final (_, data) = await _api
-          .json('GET', '/api/license/status?mc=$aid', timeout: const Duration(seconds: 5))
-          .timeout(const Duration(seconds: 6));
+          .json('GET', '/api/license/status?mc=$aid', timeout: const Duration(seconds: 12))
+          .timeout(const Duration(seconds: 15));
       if (data['status'] == 'approved' && data['token'] is Map) {
         final t = Map<String, dynamic>.from(data['token'] as Map);
         if (t['mc'] == aid && lic.verifyToken(t)) {
@@ -2252,7 +2252,10 @@ class NativeBackend implements Backend {
           return true;
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      // dicatat: dulu diam, laporan "memeriksa lalu hilang" tak ada jejaknya
+      _log('[LISENSI] cek status akun gagal: $e');
+    }
     final nick = '${_settings['nickname'] ?? ''}';
     if (nick.isEmpty && _tok == null) {
       _set('license', {'state': 'need', 'account': label, 'nickname': ''});
@@ -2275,10 +2278,11 @@ class NativeBackend implements Backend {
         'account_name': _edclubName.isNotEmpty ? _edclubName : label,
         'app_version': _version,
         if (m != null && lic.verifyToken(m)) 'mtok': m,
-      });
+      }, timeout: const Duration(seconds: 15));
       data = d;
       code = c;
-    } on Unreachable {
+    } on Unreachable catch (e) {
+      _log('[LISENSI] server lisensi tidak terjangkau: ${e.message}');
       _set('license', {'state': 'ok', 'account': label});
       _set('bot', {'error': 'Server lisensi tidak terjangkau. Cek internet lalu coba lagi ya.'});
       return false;
@@ -2490,7 +2494,7 @@ class NativeBackend implements Backend {
       _log('[LAPOR] terkirim otomatis.');
       return {'sent': true};
     }
-    _log('[LAPOR] kirim otomatis gagal${r.savedTo != null ? ', disimpan: ${r.savedTo}' : ''}');
+    _log('[LAPOR] kirim otomatis gagal (${r.error ?? '?'})${r.savedTo != null ? ', disimpan: ${r.savedTo}' : ''}');
     throw RpcException('offline', r.savedTo != null
         ? 'Gagal terkirim. Laporan disimpan di Desktop, kirim manual ya.'
         : 'Gagal terkirim. Coba lagi nanti ya.');

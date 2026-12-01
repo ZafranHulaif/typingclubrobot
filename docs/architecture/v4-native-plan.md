@@ -734,6 +734,14 @@ Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics
   login); an old default profile = a normal account. Per-account settings stored under '' (plans, unlocked,
   star_seq, level_done) move to the new id. Deleting the last account opens a new pending account instead of
   the nameless profile. "Tambah akun" while the active account is still an unlogged new one reuses it.
+- v2 -> v4 reports (friend on 4.1.10): "Memeriksa lisensi..." then the banner vanished and the bot did not
+  start, and the bug report would not send. That matches the app process not reaching the worker (license
+  request `Unreachable` sets the banner to ok + a bot error; the report falls back to a Desktop file), while
+  edclub still loads (separate WebView2 process). The failure left no trace in bot.log. Now logged:
+  `[LISENSI] cek status akun gagal: <error>`, `[LISENSI] server lisensi tidak terjangkau: <error>`,
+  `[LAPOR] kirim otomatis gagal (<error>)`. Timeouts raised for slow connections (status 12 s, request 15 s,
+  report 30 s). Not done (needs evidence first): Windows system proxy for the Dart HttpClient, or a fallback
+  that sends API calls through the WebView (would need CORS on the worker).
 
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
