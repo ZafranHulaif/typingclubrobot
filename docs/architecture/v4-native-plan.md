@@ -743,6 +743,10 @@ Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics
   report 30 s). Not done (needs evidence first): Windows system proxy for the Dart HttpClient, or a fallback
   that sends API calls through the WebView (would need CORS on the worker).
 
+### 4.1.12 (in progress)
+- Mac only: key presses wait for the page's keydown ack only (keyUp no longer waited), so slow Macs type about
+  twice as fast; slow acks get logged. Details in mac-port.md (mac branch).
+
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
 1. **N1 page**: app opens, edclub shows with no white flash, Google login works inside the app,
