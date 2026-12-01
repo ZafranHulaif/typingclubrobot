@@ -6,6 +6,7 @@
 //   wv2profile/                folder data kalau belum ada akun aktif
 //   akun/label.json            (v4) {id: nama tampil dari edclub}
 //   akun/baru.json             (v4) [id] akun baru yang BELUM berhasil login
+//   akun/folder.json           (v4) {id: 'wv2profile'} akun yang memakai folder profil awal
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,9 +36,43 @@ class AccountStore {
   }
 
   /// Folder data WebView2 utk akun [name] (null = profil awal).
-  String folderFor(String? name) => name == null
-      ? _j(base, 'wv2profile')
-      : _j(_profilDir, safeName(name));
+  String folderFor(String? name) {
+    if (name == null) return _j(base, 'wv2profile');
+    final f = _folders()[name];
+    return f != null ? _j(base, f) : _j(_profilDir, safeName(name));
+  }
+
+  // ---- akun yang foldernya bukan profil-akun/<nama> (profil awal yang
+  // dijadikan akun biasa; jar & kuki tetap di folder lamanya)
+  Map<String, String> _folders() {
+    try {
+      final m = jsonDecode(File(_j(_akunDir, 'folder.json')).readAsStringSync()) as Map;
+      return {for (final e in m.entries) '${e.key}': '${e.value}'};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void _saveFolders(Map<String, String> m) {
+    Directory(_akunDir).createSync(recursive: true);
+    File(_j(_akunDir, 'folder.json')).writeAsStringSync(jsonEncode(m));
+  }
+
+  /// Belum ada akun aktif (instal baru, atau profil awal dari dulu):
+  /// profil awal dijadikan akun biasa dgn nama sementara, supaya nama
+  /// edclub-nya bisa terbaca & tersimpan spt akun lain. Folder data tetap
+  /// wv2profile (login yg sudah ada tidak hilang). Instal baru (belum ada
+  /// folder/sesi lama) = akun baru (belum login). Hasil: id baru / null.
+  String? adoptDefault() {
+    if (active() != null) return null;
+    final fresh = !Directory(_j(base, 'wv2profile')).existsSync() &&
+        !File(_j(base, 'sesi_edclub.json')).existsSync();
+    final id = newName();
+    _saveFolders({..._folders(), id: 'wv2profile'});
+    if (fresh) addPending(id);
+    setActive(id);
+    return id;
+  }
 
   /// N5: kuki edclub akun ini dari 3.5.x (akun/akun-NAMA.json, cocok
   /// lewat "nama"), atau sesi_edclub.json untuk akun yang terakhir aktif
@@ -119,6 +154,9 @@ class AccountStore {
         add(d.uri.pathSegments.where((s) => s.isNotEmpty).last);
       }
     } catch (_) {}
+    for (final id in _folders().keys) {
+      add(id);
+    }
     final a = active();
     if (a != null) add(a);
     // akun baru yang belum login disembunyikan (kecuali yang sedang dibuka)
@@ -177,6 +215,7 @@ class AccountStore {
         final d = Directory(folderFor(id));
         if (d.existsSync()) d.deleteSync(recursive: true);
         p.remove(id);
+        _forgetFolder(id);
       } catch (_) {}
     }
     _savePending(p);
@@ -191,6 +230,11 @@ class AccountStore {
   /// Hapus akun: folder jar, nama tampil, buku alamat 3.5.x. Folder yang
   /// masih dikunci WebView2 ditandai & dibuang saat app dibuka lagi.
   /// true = folder sudah hilang.
+  void _forgetFolder(String id) {
+    final f = _folders();
+    if (f.remove(id) != null) _saveFolders(f);
+  }
+
   Future<bool> delete(String id) async {
     final m = labels()..remove(id);
     try {
@@ -212,6 +256,7 @@ class AccountStore {
       try {
         if (d.existsSync()) d.deleteSync(recursive: true);
         clearPending(id);
+        _forgetFolder(id);
         return true;
       } catch (_) {
         await Future<void>.delayed(const Duration(milliseconds: 300));

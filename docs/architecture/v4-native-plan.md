@@ -720,6 +720,21 @@ Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics
   segment or game rule can ask for platinum (`StarRule.canPlatinum`: fixed platinum, a pattern containing it,
   or a random range reaching it; `Store.planHasPlatinum`).
 
+### 4.1.11 (in progress)
+- Account names read as "ZZafran Tes": `_displayName` took the profile button's whole `textContent`, which
+  includes the avatar initial in front of the name. Now it walks the button's text nodes and drops short
+  (<= 2 chars) pieces before the first real piece. Checked in headless Chromium: avatar div + name, 2-letter
+  avatar, split spans, plain name; the old reader gave "ZZafran Tes" / "ZTZafran Tes". Wrong labels already
+  saved fix themselves on the next open (the label is rewritten when it differs).
+- First account never got its edclub name (every fresh install, so every Mac user): with no active account
+  the app ran the nameless default profile (`wv2profile`), and `_checkPendingSoon` returns early when there
+  is no active id. Now `AccountStore.adoptDefault()` runs in the backend constructor: the default profile
+  becomes a normal account (`newName()`, mapped to the `wv2profile` folder in `akun/folder.json`, so cookies
+  and WKWebView data stores stay put). Fresh install (no wv2profile, no 3.5.x session) = pending (belum
+  login); an old default profile = a normal account. Per-account settings stored under '' (plans, unlocked,
+  star_seq, level_done) move to the new id. Deleting the last account opens a new pending account instead of
+  the nameless profile. "Tambah akun" while the active account is still an unlogged new one reuses it.
+
 ## Owner test checklist (Windows, build 4.0.0-dev24 from the CI artifact)
 Close any running 3.5.x first (same data folder). Everything happens inside the app window.
 1. **N1 page**: app opens, edclub shows with no white flash, Google login works inside the app,
