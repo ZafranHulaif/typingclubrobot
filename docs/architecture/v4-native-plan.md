@@ -743,7 +743,7 @@ Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics
   report 30 s). Not done (needs evidence first): Windows system proxy for the Dart HttpClient, or a fallback
   that sends API calls through the WebView (would need CORS on the worker).
 
-### 4.1.12 (in progress)
+### 4.1.12: Mac types faster on slow Macs (MAC-ONLY release 2026-12-01, GitHub v4.1.12 not "latest", mac 327fbf3, zip sha 04db282f…; Windows and the update server stay on 4.1.11)
 - Mac only: key presses wait for the page's keydown ack only (keyUp no longer waited), so slow Macs type about
   twice as fast; slow acks get logged. Details in mac-port.md (mac branch).
 
