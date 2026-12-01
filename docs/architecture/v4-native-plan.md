@@ -720,7 +720,7 @@ Host 'diag' events are logged as `[Mac] ...` in bot.log (cursor/icon diagnostics
   segment or game rule can ask for platinum (`StarRule.canPlatinum`: fixed platinum, a pattern containing it,
   or a random range reaching it; `Store.planHasPlatinum`).
 
-### 4.1.11 (in progress)
+### 4.1.11: account names, first account adopted, network errors logged (released 2026-12-01, GitHub v4.1.11 target v4 b28952d, mac 8941f1f, exe sha 72b1a084…, Mac zip sha 37302e67…)
 - Account names read as "ZZafran Tes": `_displayName` took the profile button's whole `textContent`, which
   includes the avatar initial in front of the name. Now it walks the button's text nodes and drops short
   (<= 2 chars) pieces before the first real piece. Checked in headless Chromium: avatar div + name, 2-letter
