@@ -483,8 +483,16 @@ void main() {
 
   test('Mulai rencana di atas level terbuka = ditolak', () async {
     be.close();
-    File('${tmp.path}/typingbot_settings.json').writeAsStringSync(
-        '{"unlocked": {"": 10}, "plans": {"": [{"from": 364, "to": 400, "stars": 5}]}}');
+    // profil awal sudah jadi akun biasa saat backend pertama dibuat
+    final k = AccountStore(tmp.path).active() ?? '';
+    File('${tmp.path}/typingbot_settings.json').writeAsStringSync(jsonEncode({
+      'unlocked': {k: 10},
+      'plans': {
+        k: [
+          {'from': 364, 'to': 400, 'stars': 5}
+        ]
+      },
+    }));
     final b2 = NativeBackend(
         version: 't', host: WebHost(), accounts: AccountStore(tmp.path),
         checkLicense: false, bridgeFor: (_) => fake.bridge, clock: fake.clock);

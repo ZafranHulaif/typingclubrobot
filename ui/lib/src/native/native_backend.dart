@@ -96,6 +96,7 @@ class NativeBackend implements Backend {
         accounts = accounts ?? AccountStore(AccountStore.defaultBase()),
         _bridgeFor = bridgeFor ?? WebViewBridge.new {
     _settings = _loadSettings();
+    _adoptDefault();
     _bootPlan = _planFor(this.accounts.active() ?? '');
     final wpm = ((_settings['speed'] as num?) ?? 400).toInt().clamp(40, 400);
     final acc = ((_settings['acc'] as num?) ?? 100).toInt().clamp(manualAccMin, 100);
@@ -396,6 +397,25 @@ class NativeBackend implements Backend {
     return {};
   }
 
+  /// Profil awal tanpa akun aktif -> akun biasa (nama edclub-nya bisa
+  /// tersimpan). Data per akun yang dulu tercatat di kunci '' ikut pindah.
+  void _adoptDefault() {
+    final id = accounts.adoptDefault();
+    if (id == null) return;
+    final pindah = <String, dynamic>{};
+    for (final k in const ['plans', 'unlocked', 'star_seq', 'level_done']) {
+      final m = _settings[k];
+      if (m is Map && m.containsKey('') && !m.containsKey(id)) {
+        pindah[k] = {
+          for (final e in m.entries)
+            if (e.key != '') '${e.key}': e.value,
+          id: m[''],
+        };
+      }
+    }
+    if (pindah.isNotEmpty) _saveSettings(pindah);
+  }
+
   void _saveSettings(Map<String, dynamic> kv) {
     _settings.addAll(kv);
     try {
@@ -679,9 +699,23 @@ class NativeBackend implements Backend {
         if (el && el.textContent.trim() && !/sign|log\s*in/i.test(el.textContent)) return el.textContent.trim();
         const UI = /^(courses?|english|save progress|more|help|settings?|language|lessons?|programs?|typing jungle|dashboard|outline)$/i;
         let best = '', bx = -1;
+        // teks tombol tanpa huruf avatar di depan ("Z" + "Zafran Tes" dulu
+        // terbaca "ZZafran Tes"): potongan teks pendek (<= 2 huruf) sebelum
+        // potongan panjang pertama dibuang
+        const teks = (b) => {
+          const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+          const out = [];
+          for (let n = w.nextNode(); n; n = w.nextNode()) {
+            const x = n.nodeValue.replace(/\s+/g, ' ').trim();
+            if (!x) continue;
+            if (!out.length && x.length <= 2) continue;
+            out.push(x);
+          }
+          return out.join(' ').replace(/\s+/g, ' ').trim();
+        };
         for (const b of document.querySelectorAll('button, [role="button"], a, li.dropdown > a.dropdown-toggle')) {
           if (!b.offsetParent) continue;
-          const t = (b.textContent || '').replace(/\s+/g, ' ').trim();
+          const t = teks(b);
           if (!t || t.length > 30) continue;
           if (/log ?(in|out)|sign ?(in|up|out)|masuk|daftar|get started|help/i.test(t)) continue;
           if (!/^[A-Z][A-Za-zÀ-ɏ'.\-]+( [A-Z][A-Za-zÀ-ɏ'.\-]{0,19}){0,3}$/.test(t)) continue;
@@ -935,6 +969,13 @@ class NativeBackend implements Backend {
       case 'acct.add':
         _notWhileRunning();
         return _guard(() async {
+          // akun aktif masih akun baru yang belum login: pakai yang itu saja
+          final cur = accounts.active();
+          if (cur != null && accounts.isPending(cur) && _view != null) {
+            await _view!.navigate(signinUrl);
+            _refreshAccounts();
+            return _snap['account'];
+          }
           final name = accounts.newName();
           accounts.addPending(name);
           accounts.setActive(name);
@@ -954,8 +995,11 @@ class NativeBackend implements Backend {
               accounts.setActive(lain.first);
               await _open(lain.first);
             } else {
-              accounts.clearActive();
-              await _open(null, url: signinUrl);
+              // akun terakhir dihapus: lanjut ke akun baru (belum login)
+              final baru = accounts.newName();
+              accounts.addPending(baru);
+              accounts.setActive(baru);
+              await _open(baru, url: signinUrl);
             }
           }
           final ok = await accounts.delete(del);

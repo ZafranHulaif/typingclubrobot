@@ -253,11 +253,74 @@ void main() {
       await _flush();
       await be.request('acct.add');
       await _flush();
-      final c = fake.named('create').last.arguments as Map;
+      // instal baru: akun aktif = akun baru yang belum login -> dipakai saja
+      expect(fake.named('create').length, 1);
       expect(fake.named('navigate').last.arguments['url'], signinUrl);
+      expect((_last['account'] as Map)['active'], 'Akun baru');
+      expect((_last['account'] as Map)['pending'], true);
+      // dari akun yang sudah login: jar baru
+      await be.request('acct.switch', {'name': 'budi'});
+      await _flush();
+      await be.request('acct.add');
+      await _flush();
+      final c = fake.named('create').last.arguments as Map;
       expect(c['folder'], endsWith('Akun baru'));
       expect((_last['account'] as Map)['active'], 'Akun baru');
       expect((_last['account'] as Map)['pending'], true);
+    });
+
+    test('instal baru: profil awal jadi akun baru, nama edclub tersimpan begitu login', () async {
+      fake.displayName = 'Rafi A';
+      _listen(be);
+      await be.connect();
+      await _flush();
+      final c = fake.named('create').last.arguments as Map;
+      expect(c['folder'], endsWith('wv2profile'));
+      expect((_last['account'] as Map)['active'], 'Akun baru');
+      expect((_last['account'] as Map)['pending'], true);
+      final id = c['id'] as int;
+      await fake.emit(id, 'nav', {'phase': 'done', 'url': 'https://www.edclub.com/student/course/3'});
+      await Future<void>.delayed(const Duration(milliseconds: 1700));
+      await _flush();
+      expect((_last['account'] as Map)['pending'], false);
+      expect((_last['account'] as Map)['active_label'], 'Rafi A');
+      // ganti ke akun lain lalu balik: tetap ada di daftar, folder lama
+      await be.request('acct.switch', {'name': 'budi'});
+      await _flush();
+      final names = [for (final a in (_last['account'] as Map)['list'] as List) a['name']];
+      expect(names, contains('Akun baru'));
+      await be.request('acct.switch', {'name': 'Akun baru'});
+      await _flush();
+      expect((fake.named('create').last.arguments as Map)['folder'], endsWith('wv2profile'));
+    });
+
+    test('profil awal lama (sudah login, tanpa akun aktif): jadi akun, data per akun ikut', () async {
+      final t2 = Directory.systemTemp.createTempSync('tb_native_');
+      Directory('${t2.path}/wv2profile').createSync(recursive: true);
+      File('${t2.path}/typingbot_settings.json').writeAsStringSync(jsonEncode({
+        'plans': {
+          '': [
+            {'from': 5, 'to': 9, 'stars': 3}
+          ]
+        },
+        'unlocked': {'': 42},
+      }));
+      final b2 = NativeBackend(
+        version: 'test',
+        checkLicense: false,
+        host: WebHost(),
+        accounts: AccountStore(t2.path),
+        revealTimeout: const Duration(seconds: 5),
+      );
+      final st = AccountStore(t2.path);
+      expect(st.active(), 'Akun baru');
+      expect(st.isPending('Akun baru'), false); // login lama tidak dibuang
+      expect(st.folderFor('Akun baru'), endsWith('wv2profile'));
+      final saved = jsonDecode(File('${t2.path}/typingbot_settings.json').readAsStringSync());
+      expect((saved['plans'] as Map).keys, ['Akun baru']);
+      expect(saved['unlocked'], {'Akun baru': 42});
+      b2.close();
+      t2.deleteSync(recursive: true);
     });
 
     test('tambah akun: sesi 3.5.x (sesi_edclub.json) tidak ikut terpasang', () async {
@@ -413,6 +476,12 @@ void main() {
       expect(st.labels().containsKey('sari'), false);
       final names = [for (final a in (_last['account'] as Map)['list'] as List) a['name']];
       expect(names, ['budi']);
+      // akun terakhir dihapus -> akun baru (belum login), bukan profil tanpa nama
+      await be.request('acct.delete', {'name': 'budi'});
+      await _flush();
+      expect(st.active(), isNotNull);
+      expect(st.isPending(st.active()!), true);
+      expect(fake.named('navigate').last.arguments['url'], signinUrl);
     });
 
     test('nama akun ikut nama edclub begitu login', () async {
