@@ -388,7 +388,8 @@ void main() {
       expect((m2.arguments as Map)['on'], true);
       await b2.request('sound.set', {'muted': false});
       await _flush();
-      expect((fake.calls.last.arguments as Map)['on'], false);
+      // cari panggilan setMuted (cek nama akun di latar bisa menyusul)
+      expect((fake.calls.lastWhere((c) => c.method == 'setMuted').arguments as Map)['on'], false);
       b2.close();
     });
 
