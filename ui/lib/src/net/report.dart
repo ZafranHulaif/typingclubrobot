@@ -24,15 +24,18 @@ String buildReport({
 }
 
 /// true = terkirim. false = disimpan ke [savedTo] (Desktop).
-Future<({bool sent, String? savedTo})> sendReport(Api api,
+/// [error] = alasan gagal kirim (utk log).
+Future<({bool sent, String? savedTo, String? error})> sendReport(Api api,
     {required String version, required String account, required String isi}) async {
+  String? err;
   try {
     final (st, _) = await api.json('POST', '/api/lapor',
         body: {'versi': version, 'akun': account, 'isi': isi},
-        timeout: const Duration(seconds: 15));
-    if (st == 200) return (sent: true, savedTo: null);
-  } on Unreachable {
-    // lanjut ke cadangan
+        timeout: const Duration(seconds: 30));
+    if (st == 200) return (sent: true, savedTo: null, error: null);
+    err = 'HTTP $st';
+  } on Unreachable catch (e) {
+    err = e.message; // lanjut ke cadangan
   }
   final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? '.';
   final sep = Platform.pathSeparator;
@@ -47,8 +50,8 @@ Future<({bool sent, String? savedTo})> sendReport(Api api,
     final p = '$desk${sep}TypingBot-laporan-${t.year}${two(t.month)}${two(t.day)}-'
         '${two(t.hour)}${two(t.minute)}${two(t.second)}.txt';
     File(p).writeAsStringSync(isi);
-    return (sent: false, savedTo: p);
+    return (sent: false, savedTo: p, error: err);
   } catch (_) {
-    return (sent: false, savedTo: null);
+    return (sent: false, savedTo: null, error: err);
   }
 }
