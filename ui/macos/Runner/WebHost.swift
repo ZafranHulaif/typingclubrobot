@@ -31,8 +31,8 @@ private let frameReporterJS = """
   // menjawab panggilan 'key' sesudah ack (antrean tombol WebKit bisa
   // disalip evaluasi -> bot membaca teks basi lalu mengetik ulang)
   const ack = () => { try { window.webkit.messageHandlers.tbkey.postMessage(1); } catch (e) {} };
+  // keydown saja: keyUp tidak ditunggu (Mac lama: 2 tunggu per huruf = ~50 wpm)
   addEventListener('keydown', ack, true);
-  addEventListener('keyup', ack, true);
   addEventListener('pagehide', () => post('bye'));
   const wrap = (k) => {
     const o = history[k];
@@ -88,25 +88,53 @@ final class WebHostView: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptM
   var frames: [String: WKFrameInfo] = [:]
   var obs: [NSKeyValueObservation] = []
   var sidSeq = 0
-  var keyWaiters: [(id: Int, done: FlutterResult)] = []
+  var keyWaiters: [(id: Int, t0: TimeInterval, done: FlutterResult)] = []
   var keySeq = 0
+  // diagnosa: lama halaman menjawab tombol (Mac lama/RAM kecil = lambat)
+  var ackN = 0
+  var ackLate = 0
+  var ackSumMs = 0.0
+  var ackSince = ProcessInfo.processInfo.systemUptime
 
   /// Jawab panggilan 'key' sesudah halaman memproses event-nya (atau
   /// batas waktu: tombol yang tidak memicu event DOM tidak menggantung).
   func waitKeyAck(_ result: @escaping FlutterResult) {
     keySeq += 1
     let k = keySeq
-    keyWaiters.append((id: k, done: result))
+    keyWaiters.append((id: k, t0: ProcessInfo.processInfo.systemUptime, done: result))
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
       guard let s = self, let i = s.keyWaiters.firstIndex(where: { $0.id == k }) else { return }
       let w = s.keyWaiters.remove(at: i)
+      s.ackLate += 1
+      s.ackReport()
       w.done(nil)
     }
   }
 
   func keyAcked() {
     guard !keyWaiters.isEmpty else { return }
-    keyWaiters.removeFirst().done(nil)
+    let w = keyWaiters.removeFirst()
+    ackN += 1
+    ackSumMs += (ProcessInfo.processInfo.systemUptime - w.t0) * 1000
+    ackReport()
+    w.done(nil)
+  }
+
+  /// Tiap 20 dtk ke bot.log, hanya kalau lambat (rata2 >= 60 ms) atau ada
+  /// yang lewat batas 0.4 dtk.
+  func ackReport() {
+    let now = ProcessInfo.processInfo.systemUptime
+    guard now - ackSince >= 20 else { return }
+    let avg = ackN > 0 ? ackSumMs / Double(ackN) : 0
+    if ackLate > 0 || avg >= 60 {
+      host.emit(id, "diag", ["text": String(
+        format: "tombol 20 dtk: %ld dijawab halaman (rata2 %.0f ms), %ld lewat batas 0.4 dtk",
+        ackN, avg, ackLate)])
+    }
+    ackN = 0
+    ackLate = 0
+    ackSumMs = 0
+    ackSince = now
   }
 
   init(id: Int, folder: String, scripts: [String], host: WebHost) {
@@ -686,14 +714,16 @@ final class WebHost: NSObject {
       let vid = v.id
       CursorGuard.sink = { [weak self] t in self?.emit(vid, "diag", ["text": t]) }
       CursorGuard.botKey()
-      v.waitKeyAck(result)
-      Keys.send(to: w, down: str("type") == "down", key: str("key"), code: str("code"),
+      let turun = str("type") == "down"
+      // keyUp tidak ditunggu: urutan event WebKit tetap, teks berubah di keydown
+      if turun { v.waitKeyAck(result) }
+      Keys.send(to: w, down: turun, key: str("key"), code: str("code"),
                 text: str("text"), mods: Int(num("mods")), repeat: a["repeat"] as? Bool ?? false)
+      if !turun { result(nil) }
     case "insertText":
       ensureFocus(w)
       CursorGuard.botKey()
-      // keyDown + keyUp = dua ack; yang kedua yang menutup panggilan
-      v.waitKeyAck({ _ in })
+      // ack cuma dari keydown
       v.waitKeyAck(result)
       Keys.insert(to: w, text: str("text"))
     case "mouse":

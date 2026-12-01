@@ -76,6 +76,17 @@ scale), game rules only while a plan runs, course-wide level catalog. The engine
   `[Mac] kursor 20 dtk: ...` counts (hiddenUntil/hide ignored or passed, `-set` by cursor kind) plus which
   swizzles installed, so the next report shows the real mechanism.
 
+## 4.1.12 (slow typing on an older, low-RAM Mac, 2026-12-01 report)
+- Report (4.1.10, Manual 400 wpm): 441 chars took ~3.5 min (~0.45 s per char) with 65 / 48 wrong chars and
+  "koreksi mundur tidak mempan"; the friend then saw ~50 wpm on the same Mac. Every `key` call waited for a
+  page ack (`tbkey`, sent from the frame's keydown AND keyup listeners) with a 0.4 s cap, so each letter
+  cost two WebContent round trips; on a slow machine that is ~50 wpm, and acks slower than 0.4 s let the
+  bot read stale text (wrong retypes).
+- Now only keydown acks: the host answers a keyUp right after sending it (WebKit keeps event order and the
+  text changes on keydown); `insertText` waits one ack. Ack latency is logged every 20 s when slow:
+  `[Mac] tombol 20 dtk: N dijawab halaman (rata2 X ms), Y lewat batas 0.4 dtk` (only if avg >= 60 ms or
+  any timed out).
+
 ## Approach
 - The Flutter UI, the Dart bot engine and the license/account code are shared with Windows.
 - Windows hosts the edclub page in WebView2 and drives it over CDP. WKWebView has no CDP, so:
